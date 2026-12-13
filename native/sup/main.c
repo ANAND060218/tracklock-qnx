@@ -14,6 +14,9 @@
 #include <unistd.h>
 #include <spawn.h>
 #include <signal.h>
+#include <stdint.h>
+#include <sys/neutrino.h>
+#include <sys/syspage.h>
 
 extern char **environ;
 
@@ -121,6 +124,22 @@ static int set_child_path(child_t *child, const char *directory)
     return length > 0 && (size_t)length < sizeof(child->path);
 }
 
+static int log_recovery(FILE *log, const child_t *child,
+                        uint64_t started, uint64_t cycles_per_second)
+{
+    uint64_t recovered = ClockCycles();
+    uint64_t recovery_us =
+        (recovered - started) * UINT64_C(1000000) / cycles_per_second;
+
+    if (fprintf(log, "recovery child=%s epoch=%u recovery_us=%llu\n",
+                child->name, child->epoch,
+                (unsigned long long)recovery_us) < 0 ||
+        fflush(log) == EOF) {
+        return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     child_t children[4] = {
@@ -131,6 +150,7 @@ int main(int argc, char **argv)
     };
     char directory[PATH_MAX];
     char *slash;
+    FILE *recovery_log;
     unsigned int index;
 
     if (argc != 1 || strlen(argv[0]) >= sizeof(directory)) {
@@ -139,6 +159,10 @@ int main(int argc, char **argv)
     }
     if (!tracklock_set_fifo_priority(40)) {
         return 1;
+    }
+    recovery_log = fopen("/tmp/tracklock-recovery.log", "w");
+    if (recovery_log == NULL) {
+        perror("open recovery timing log");
     }
     strcpy(directory, argv[0]);
     slash = strrchr(directory, '/');
@@ -167,6 +191,8 @@ int main(int argc, char **argv)
         pid_t exited;
         child_t *child = NULL;
         time_t now;
+        uint64_t recovery_started = 0u;
+        uint64_t cycles_per_second = SYSPAGE_ENTRY(qtime)->cycles_per_sec;
 
         exited = waitpid(-1, &status, 0);
         if (exited == -1) {
@@ -185,6 +211,15 @@ int main(int argc, char **argv)
         if (child == NULL) {
             fprintf(stderr, "reaped untracked child pid=%ld\n", (long)exited);
             continue;
+        }
+        if ((child->role == 1 || child->role == 2) &&
+            cycles_per_second == 0u) {
+            fprintf(stderr, "QNX clock rate unavailable for recovery timing\n");
+            return 1;
+        }
+        if (child->role == 1 || child->role == 2) {
+            /* ClockCycles starts the measured channel recovery interval. */
+            recovery_started = ClockCycles();
         }
         now = time(NULL);
         if (now - child->window_start >= 10) {
@@ -209,9 +244,16 @@ int main(int argc, char **argv)
             child->pid = -1;
             continue;
         }
-        if ((child->role == 1 || child->role == 2) &&
-            !write_epoch(child->name + 4, child->epoch)) {
-            fprintf(stderr, "epoch update failed for %s\n", child->name);
+        if (child->role == 1 || child->role == 2) {
+            if (!write_epoch(child->name + 4, child->epoch)) {
+                fprintf(stderr, "epoch update failed for %s\n", child->name);
+            } else if (recovery_log == NULL) {
+                fprintf(stderr, "recovery timing log unavailable\n");
+            } else if (!log_recovery(recovery_log, child,
+                                     recovery_started,
+                                     cycles_per_second)) {
+                fprintf(stderr, "failed to write recovery timing log\n");
+            }
         }
     }
 }

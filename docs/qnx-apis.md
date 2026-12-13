@@ -70,8 +70,10 @@ _Uint64t ClockCycles(void);
 ```
 
 `SYSPAGE_ENTRY(qtime)->cycles_per_sec` converts `ClockCycles()` deltas into
-microseconds. The voter uses `timer_create`/`timer_settime` for its 50 ms
-staleness pulse.
+microseconds. The voter uses `timer_create`/`timer_settime` for a 50 ms
+staleness pulse and checks the `ClockCycles()` age of the last valid input
+before declaring it stale. This avoids treating timer pulses queued during a
+slow channel round as elapsed periods.
 
 From `sys/dispatch.h`, `sys/iofunc.h`, and `sys/resmgr.h`:
 
@@ -123,6 +125,27 @@ int pthread_setschedparam(pthread_t thread, int policy,
 The voter, channels, and supervisor call `pthread_setschedparam()` on their
 main thread to set `SCHED_FIFO` priorities 55, 50, and 40, respectively. The
 resource-manager thread inherits the voter thread's scheduling parameters.
+
+## M5 timing and load evidence
+
+Verified in the QNX SDP 8.0 x86_64 headers
+`D:\qnx800\target\qnx\usr\include\x86_64\neutrino.h` and
+`D:\qnx800\target\qnx\usr\include\sys\syspage.h`:
+
+```c
+static __inline _Uint64t ClockCycles(void);
+struct qtime_entry {
+    _Uint64t cycles_per_sec;
+    /* additional fields */
+};
+#define SYSPAGE_ENTRY(__field) (_SYSPAGE_ENTRY(_syspage_ptr, __field))
+```
+
+`ClockCycles()` returns the x86_64 timestamp counter; the voter and the
+priority-20 F6 load use `SYSPAGE_ENTRY(qtime)->cycles_per_sec` to convert
+elapsed cycles. The supervisor uses the same conversion to log channel
+`recovery_us`. These are diagnostic timings under QEMU TCG, not deadlines or
+certification evidence.
 
 The supervisor checks the `posix_spawn()` return code, waits with
 `waitpid(-1, ...)`, advances the corresponding channel epoch, and writes the

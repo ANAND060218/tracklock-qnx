@@ -44,8 +44,11 @@ int main(int argc, char **argv)
     struct itimerspec timer_spec;
     timer_t timer;
     int pulse_coid;
-    unsigned int stale_pulses = 0u;
+    uint64_t last_input_cycles = 0u;
+    /* QNX qtime supplies the counter frequency used for stale-input age. */
+    uint64_t cycles_per_second = SYSPAGE_ENTRY(qtime)->cycles_per_sec;
     int received_input = 0;
+    int stale_reported = 0;
     int resmgr_started = 0;
     int result = 1;
 
@@ -57,6 +60,10 @@ int main(int argc, char **argv)
         return 2;
     }
     if (!tracklock_set_fifo_priority(55)) {
+        return 1;
+    }
+    if (cycles_per_second == 0u) {
+        fprintf(stderr, "SYSPAGE qtime cycles_per_sec is zero\n");
         return 1;
     }
     memset(&control, 0, sizeof(control));
@@ -123,10 +130,13 @@ int main(int argc, char **argv)
             break;
         }
         if (rcvid == 0) {
-            if (message.pulse.code == PULSE_CODE_ROUND && received_input) {
-                if (++stale_pulses >= 3u) {
-                    voter_core_stale(&voter);
-                }
+            if (message.pulse.code == PULSE_CODE_ROUND && received_input &&
+                !stale_reported &&
+                /* QNX cycle age avoids counting pulses queued during a round. */
+                ClockCycles() - last_input_cycles >=
+                    cycles_per_second * 3u / 20u) {
+                voter_core_stale(&voter);
+                stale_reported = 1;
             }
             continue;
         }
@@ -142,7 +152,9 @@ int main(int argc, char **argv)
             continue;
         }
         received_input = 1;
-        stale_pulses = 0u;
+        /* Record the QNX cycle counter only for a valid input message. */
+        last_input_cycles = ClockCycles();
+        stale_reported = 0;
         {
             ilk_out_t output;
             if (!voter_core_process(&voter, &message.input, &output)) {

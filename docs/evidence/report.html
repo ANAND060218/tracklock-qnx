@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackLock M5 evidence report</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#17212b}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #8794a1;padding:.45rem;text-align:left}
+th{background:#e8eef4}pre{overflow:auto;background:#f2f4f6;padding:1rem}
+svg{width:100%;height:auto;max-height:260px;background:#fff}
+.note{border-left:4px solid #b7791f;padding:.5rem 1rem}
+</style>
+</head>
+<body>
+<h1>TrackLock M5 scenario report</h1>
+<p>Generated from the saved F0–F7 terminal evidence and the QNX voter statistics.
+QEMU TCG timing is noisy and these measurements are observational, not hard
+real-time guarantees or safety certification.</p>
+<h2>Scenarios</h2>
+<table><thead><tr><th>ID</th><th>Elapsed</th><th>Observed modes</th>
+<th>Fault events</th><th>Observer violations</th><th>Completed</th>
+<th>p50 / p99 / max (us)</th></tr></thead><tbody><tr><th scope="row">F0</th><td>16.15s</td><td>NORMAL</td><td>0</td><td>0</td><td>yes</td><td>512/2048/4310</td></tr><tr><th scope="row">F1</th><td>20.10s</td><td>NORMAL,SAFE</td><td>1</td><td>0</td><td>yes</td><td>512/1024/2570</td></tr><tr><th scope="row">F2</th><td>28.27s</td><td>NORMAL,SAFE</td><td>1</td><td>0</td><td>yes</td><td>512/2048/101822</td></tr><tr><th scope="row">F3</th><td>20.05s</td><td>NORMAL,SAFE</td><td>1</td><td>0</td><td>yes</td><td>512/2048/3015</td></tr><tr><th scope="row">F4</th><td>20.00s</td><td>NORMAL</td><td>0</td><td>0</td><td>no</td><td>512/1024/3093</td></tr><tr><th scope="row">F5</th><td>14.25s</td><td>NORMAL</td><td>0</td><td>0</td><td>yes</td><td>512/1024/5438</td></tr><tr><th scope="row">F6</th><td>60.02s</td><td>NORMAL</td><td>0</td><td>0</td><td>yes</td><td>256/2048/11932</td></tr><tr><th scope="row">F7</th><td>600.04s</td><td>NORMAL,SAFE</td><td>11</td><td>0</td><td>yes</td><td>256/1024/102730</td></tr></tbody></table>
+<h2>F6 round-time histogram</h2>
+<p>Counts are the voter’s 32 log2 microsecond buckets. The matching raw counts
+are in <code>F6-hist.csv</code>.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" role="img" aria-label="F6 voter round-time histogram"><style>rect{fill:#2864a5} line{stroke:#555} text{font:11px sans-serif;fill:#222}</style><line x1="30" y1="185" x2="780" y2="185"/><rect x="36" y="185" width="15" height="0" aria-label="bucket 0: 0 samples"><title>bucket 0: 0 samples</title></rect><rect x="59" y="185" width="15" height="0" aria-label="bucket 1: 0 samples"><title>bucket 1: 0 samples</title></rect><rect x="82" y="185" width="15" height="0" aria-label="bucket 2: 0 samples"><title>bucket 2: 0 samples</title></rect><rect x="105" y="185" width="15" height="0" aria-label="bucket 3: 0 samples"><title>bucket 3: 0 samples</title></rect><rect x="128" y="185" width="15" height="0" aria-label="bucket 4: 0 samples"><title>bucket 4: 0 samples</title></rect><rect x="151" y="185" width="15" height="0" aria-label="bucket 5: 0 samples"><title>bucket 5: 0 samples</title></rect><rect x="174" y="185" width="15" height="0" aria-label="bucket 6: 0 samples"><title>bucket 6: 0 samples</title></rect><rect x="197" y="142" width="15" height="43" aria-label="bucket 7: 129 samples"><title>bucket 7: 129 samples</title></rect><rect x="220" y="15" width="15" height="170" aria-label="bucket 8: 508 samples"><title>bucket 8: 508 samples</title></rect><rect x="243" y="21" width="15" height="164" aria-label="bucket 9: 491 samples"><title>bucket 9: 491 samples</title></rect><rect x="266" y="170" width="15" height="15" aria-label="bucket 10: 46 samples"><title>bucket 10: 46 samples</title></rect><rect x="289" y="180" width="15" height="5" aria-label="bucket 11: 15 samples"><title>bucket 11: 15 samples</title></rect><rect x="312" y="182" width="15" height="3" aria-label="bucket 12: 11 samples"><title>bucket 12: 11 samples</title></rect><rect x="335" y="185" width="15" height="0" aria-label="bucket 13: 1 samples"><title>bucket 13: 1 samples</title></rect><rect x="358" y="185" width="15" height="0" aria-label="bucket 14: 0 samples"><title>bucket 14: 0 samples</title></rect><rect x="381" y="185" width="15" height="0" aria-label="bucket 15: 0 samples"><title>bucket 15: 0 samples</title></rect><rect x="404" y="185" width="15" height="0" aria-label="bucket 16: 0 samples"><title>bucket 16: 0 samples</title></rect><rect x="427" y="185" width="15" height="0" aria-label="bucket 17: 0 samples"><title>bucket 17: 0 samples</title></rect><rect x="450" y="185" width="15" height="0" aria-label="bucket 18: 0 samples"><title>bucket 18: 0 samples</title></rect><rect x="473" y="185" width="15" height="0" aria-label="bucket 19: 0 samples"><title>bucket 19: 0 samples</title></rect><rect x="496" y="185" width="15" height="0" aria-label="bucket 20: 0 samples"><title>bucket 20: 0 samples</title></rect><rect x="519" y="185" width="15" height="0" aria-label="bucket 21: 0 samples"><title>bucket 21: 0 samples</title></rect><rect x="542" y="185" width="15" height="0" aria-label="bucket 22: 0 samples"><title>bucket 22: 0 samples</title></rect><rect x="565" y="185" width="15" height="0" aria-label="bucket 23: 0 samples"><title>bucket 23: 0 samples</title></rect><rect x="588" y="185" width="15" height="0" aria-label="bucket 24: 0 samples"><title>bucket 24: 0 samples</title></rect><rect x="611" y="185" width="15" height="0" aria-label="bucket 25: 0 samples"><title>bucket 25: 0 samples</title></rect><rect x="634" y="185" width="15" height="0" aria-label="bucket 26: 0 samples"><title>bucket 26: 0 samples</title></rect><rect x="657" y="185" width="15" height="0" aria-label="bucket 27: 0 samples"><title>bucket 27: 0 samples</title></rect><rect x="680" y="185" width="15" height="0" aria-label="bucket 28: 0 samples"><title>bucket 28: 0 samples</title></rect><rect x="703" y="185" width="15" height="0" aria-label="bucket 29: 0 samples"><title>bucket 29: 0 samples</title></rect><rect x="726" y="185" width="15" height="0" aria-label="bucket 30: 0 samples"><title>bucket 30: 0 samples</title></rect><rect x="749" y="185" width="15" height="0" aria-label="bucket 31: 0 samples"><title>bucket 31: 0 samples</title></rect><text x="36" y="210">log2 bucket (microseconds)</text><text x="36" y="14">samples; largest bucket: 508</text></svg>
+<h2>Host proof evidence</h2>
+<h3>Explorer</h3><pre>states=20 transitions=15380 violations=0 boundary_states=34 boundary_transitions=26146 ab_equal=yes crc32=ok</pre>
+<h3>Mutation tests</h3><pre>CAUGHT M01
+CAUGHT M02
+CAUGHT M03
+CAUGHT M04
+CAUGHT M05
+CAUGHT M06
+CAUGHT M07
+CAUGHT M08
+CAUGHT M09
+CAUGHT M10</pre>
+<p class="note">TrackLock is a hackathon prototype; it is not certified for
+railway use and makes no SIL claim.</p>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "F4",
+  "duration": 20,
+  "expect": {
+    "completed": false,
+    "final_locked": 0,
+    "final_mode": "NORMAL",
+    "ghost_check": true,
+    "ghost_hold_until_reset": true,
+    "mode": "NORMAL"
+  },
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {
+      "t": 0,
+      "type": "ghost",
+      "section": "J",
+      "for": 8,
+      "when_green": 1,
+      "hold_until_reset": true
+    },
+    {"t": 11, "type": "cancel", "route": 1},
+    {"t": 12, "type": "cmd", "text": "reset"}
+  ]
+}

@@ -105,7 +105,7 @@ class BridgeClient:
     def _connect(self):
         self.connection = socket.create_connection(
             (self.host, self.port), timeout=0.1)
-        self.connection.settimeout(0.15)
+        self.connection.settimeout(0.5)
 
     def request(self, line):
         if self.connection is None:
@@ -117,14 +117,14 @@ class BridgeClient:
         try:
             self.connection.sendall((line + "\n").encode("ascii"))
             received = bytearray()
-            while len(received) <= 512:
+            while len(received) <= 2048:
                 chunk = self.connection.recv(1)
                 if not chunk:
                     raise ConnectionError("bridge closed the connection")
                 if chunk == b"\n":
                     return received.decode("ascii").rstrip("\r")
                 received.extend(chunk)
-            raise ValueError("bridge response exceeded 512 bytes")
+            raise ValueError("bridge response exceeded 2048 bytes")
         except (OSError, UnicodeError, ValueError):
             self.close()
             return None
@@ -132,12 +132,16 @@ class BridgeClient:
 
 class Simulation:
     def __init__(self, bridge, events=None, duration=0.0, fault_hooks=False,
-                 dispatcher=False, seed=1):
+                 dispatcher=False, seed=1, auto_reset=False,
+                 fault_soak=False, run_full_duration=False):
         self.bridge = bridge
         self.events = sorted(events or [], key=lambda event: event["t"])
         self.duration = duration
         self.fault_hooks = fault_hooks
         self.dispatcher = dispatcher
+        self.auto_reset = auto_reset
+        self.fault_soak = fault_soak
+        self.run_full_duration = run_full_duration
         self.random = random.Random(seed)
         self.event_index = 0
         self.elapsed = 0.0
@@ -164,6 +168,16 @@ class Simulation:
         self.observed_faults = set()
         self.fault_events = []
         self.previous_fault = 0
+        self.applied_events = []
+        self.event_gates = {}
+        self.event_checks = []
+        self.pending_ghost_check = None
+        self.max_locked_count = 0
+        self.max_green_count = 0
+        self.injections = []
+        self.pending_injection = None
+        self.next_fault_at = 5.0
+        self.reset_queued = False
         self.last_fuzz_request = 0.0
         self.next_fuzz_at = 0.0
         self.state_lock = threading.Lock()
@@ -180,22 +194,61 @@ class Simulation:
         return sum(ROUTE_GREEN[route] for route, requested in
                    self.requested.items() if requested)
 
-    def _apply_events(self):
+    def _apply_events(self, after_output=False):
         while (self.event_index < len(self.events) and
                self.events[self.event_index]["t"] <= self.elapsed):
             event = self.events[self.event_index]
-            self.event_index += 1
             kind = event["type"]
+            if "when_green" in event:
+                route = int(event["when_green"])
+                if route not in ROUTE_GREEN:
+                    raise ValueError("when_green route must be 1 or 2")
+                gate = self.event_gates.setdefault(
+                    self.event_index,
+                    {"type": kind, "route": route, "checks": 0})
+                gate["checks"] += 1
+                gate["last_t"] = round(self.elapsed, 2)
+                gate["last_mode"] = self.latest_output["mode"]
+                gate["last_green"] = self.latest_output["green"]
+                if (self.latest_output["mode"] != 1 or
+                        not self.latest_output["green"] & ROUTE_GREEN[route]):
+                    break
+                gate["triggered_t"] = round(self.elapsed, 2)
+            self.event_index += 1
             if kind == "request":
                 route = int(event["route"])
                 if route not in self.requested:
                     raise ValueError("request route must be 1 or 2")
+                if self.trains[route]["done"]:
+                    self.trains[route] = {
+                        "section": None, "travel": 0.0, "done": False}
                 self.requested[route] = True
+            elif kind == "cancel":
+                route = int(event["route"])
+                if route not in self.requested:
+                    raise ValueError("cancel route must be 1 or 2")
+                self.requested[route] = False
             elif kind == "ghost":
                 section = event["section"]
                 if section not in SECTION_BITS:
                     raise ValueError("ghost section is unknown")
                 self.ghosts[section] = self.elapsed + float(event["for"])
+                if "when_green" in event:
+                    self.pending_ghost_check = {
+                        "route": int(event["when_green"]),
+                        "section": section,
+                        "t": round(self.elapsed, 2),
+                        "green_before": self.latest_output["green"],
+                        "passed": False,
+                        "hold_until_reset": bool(
+                            event.get("hold_until_reset")),
+                        "hold_passed": True,
+                        "hold_samples": 0,
+                        "reset_seen": False,
+                        "check_after_sequence": self.sequence +
+                        (1 if after_output else 0),
+                    }
+                    self.event_checks.append(self.pending_ghost_check)
             elif kind == "malformed":
                 self.malformed_next = True
             elif kind == "cmd":
@@ -203,14 +256,18 @@ class Simulation:
                 self.commands.put(command)
             else:
                 raise ValueError("unknown scenario event: " + kind)
+            self.applied_events.append({"t": round(self.elapsed, 2),
+                                        "type": kind})
 
     def _run_commands(self):
         route_commands = {"request r1": 1, "request r2": 2}
         command_map = {
             "reset": "CMD reset",
             "stats": "CMD stats",
+            "stats reset": "CMD stats reset",
             "stall a 100": "CMD stall a 100",
             "flip b 3": "CMD flip b 3",
+            "kill b": "CMD kill b",
         }
         for unused in range(8):
             try:
@@ -230,6 +287,13 @@ class Simulation:
                 continue
             response = self.bridge.request(wire_command)
             self.last_command = response or "ERR bridge unavailable"
+            if command == "reset" and self.last_command.startswith("ERR "):
+                self.reset_queued = False
+            if (command == "reset" and
+                    self.last_command == "ACK reset requested"):
+                for check in self.event_checks:
+                    if check["hold_until_reset"]:
+                        check["reset_seen"] = True
 
     def _input_line(self, occupancy):
         sensor_occupancy = occupancy
@@ -254,6 +318,10 @@ class Simulation:
         if train["section"] is None:
             green = ROUTE_GREEN[route]
             if output["mode"] == 1 and output["green"] & green:
+                if any(section in self.ghosts and
+                       self.ghosts[section] > self.elapsed
+                       for section in ROUTE_SECTIONS[route]):
+                    return
                 train["section"] = ROUTE_SECTIONS[route][0]
                 train["travel"] = 0.0
             return
@@ -267,7 +335,12 @@ class Simulation:
                 train["done"] = True
                 self.requested[route] = False
                 return
-            train["section"] = sections[current + 1]
+            next_section = sections[current + 1]
+            if (next_section in self.ghosts and
+                    self.ghosts[next_section] > self.elapsed):
+                train["travel"] = 2.0
+                break
+            train["section"] = next_section
 
     def _advance_point(self, output, delta):
         if output["point_cmd"] != self.point_cmd:
@@ -348,10 +421,37 @@ class Simulation:
                 self.elapsed = now - started
                 self._apply_events()
                 if self.dispatcher and self.elapsed >= self.next_fuzz_at:
-                    route = self.random.choice((1, 2))
-                    self.requested[route] = True
-                    self.next_fuzz_at = self.elapsed + self.random.uniform(
-                        0.5, 3.0)
+                    clear_to_dispatch = (
+                        self.latest_output["mode"] == 1 and
+                        self.occupancy() == 0 and
+                        not any(self.requested.values()) and
+                        (not self.fault_soak or self.elapsed <
+                         self.next_fault_at - 12.0))
+                    if clear_to_dispatch:
+                        route = self.random.choice((1, 2))
+                        if self.trains[route]["done"]:
+                            self.trains[route] = {
+                                "section": None, "travel": 0.0, "done": False}
+                        self.requested[route] = True
+                        self.next_fuzz_at = self.elapsed + self.random.uniform(
+                            0.5, 3.0)
+                    else:
+                        self.next_fuzz_at = self.elapsed + 0.25
+                if (self.fault_soak and
+                        self.elapsed >= self.next_fault_at and
+                        self.latest_output["mode"] == 1 and
+                        self.occupancy() == 0 and
+                        not any(self.requested.values())):
+                    command = self.random.choice(
+                        ("stall a 100", "flip b 3"))
+                    self.pending_injection = {
+                        "t": round(self.elapsed, 2),
+                        "command": command,
+                        "fault": None,
+                    }
+                    self.injections.append(self.pending_injection)
+                    self.commands.put(command)
+                    self.next_fault_at += 60.0
                 self._run_commands()
                 occupancy = self.occupancy()
                 input_line, expected_sequence = self._input_line(occupancy)
@@ -376,14 +476,58 @@ class Simulation:
                         "point_cmd": self.point_cmd,
                         "locked": self.latest_output["locked"], "fault": 6,
                     }
+                self._apply_events(after_output=True)
+                self._run_commands()
+                if (self.pending_ghost_check is not None and
+                        self.sequence >= self.pending_ghost_check[
+                            "check_after_sequence"]):
+                    check = self.pending_ghost_check
+                    route = check["route"]
+                    route_bit = ROUTE_GREEN[route]
+                    lock_bit = ROUTE_LOCK[route]
+                    check["passed"] = (
+                        self.latest_output["mode"] == 1 and
+                        not self.latest_output["green"] & route_bit and
+                        self.latest_output["locked"] & lock_bit != 0
+                    )
+                    check["green_after"] = self.latest_output["green"]
+                    check["locked_after"] = self.latest_output["locked"]
+                    check["mode_after"] = self.latest_output["mode"]
+                    self.pending_ghost_check = None
+                for check in self.event_checks:
+                    if (check["hold_until_reset"] and not check["reset_seen"]
+                            and self.sequence >=
+                            check["check_after_sequence"]):
+                        check["hold_samples"] += 1
+                        route_bit = ROUTE_GREEN[check["route"]]
+                        lock_bit = ROUTE_LOCK[check["route"]]
+                        check["hold_passed"] = (
+                            check["hold_passed"] and
+                            self.latest_output["mode"] == 1 and
+                            not self.latest_output["green"] & route_bit and
+                            self.latest_output["locked"] & lock_bit != 0
+                        )
+                if (self.pending_injection is not None and output is not None
+                        and output["mode"] == 2 and output["fault"] != 0):
+                    self.pending_injection["fault"] = output["fault"]
+                    self.pending_injection = None
+                self.max_locked_count = max(
+                    self.max_locked_count,
+                    bin(self.latest_output["locked"]).count("1"))
+                self.max_green_count = max(
+                    self.max_green_count,
+                    bin(self.latest_output["green"]).count("1"))
                 self.observed_modes.add(self.latest_output["mode"])
                 self.observed_faults.add(self.latest_output["fault"])
-                if (self.latest_output["fault"] != 0 and
-                        self.latest_output["fault"] != self.previous_fault):
+                new_fault = (
+                    self.latest_output["fault"] != 0 and
+                    self.latest_output["fault"] != self.previous_fault)
+                if new_fault:
                     self.fault_events.append({
                         "t": round(self.elapsed, 2),
                         "fault": self.latest_output["fault"],
                     })
+                    self.reset_queued = False
                 self.previous_fault = self.latest_output["fault"]
                 delta = min(0.1, max(0.0, now - previous_tick))
                 previous_tick = now
@@ -391,6 +535,13 @@ class Simulation:
                 for route in (1, 2):
                     self._advance_train(route, self.latest_output, delta)
                 self._publish(self.latest_output, occupancy)
+                if self.latest_output["mode"] == 1:
+                    self.reset_queued = False
+                elif (self.auto_reset and
+                      self.latest_output["mode"] == 2 and
+                      self.occupancy() == 0 and not self.reset_queued):
+                    self.commands.put("reset")
+                    self.reset_queued = True
                 if now >= next_stats:
                     stats_response = self.bridge.request("CMD stats")
                     if stats_response and stats_response.startswith("ACK "):
@@ -398,7 +549,8 @@ class Simulation:
                     next_stats = now + 1.0
                 if self.duration > 0 and self.elapsed >= self.duration:
                     break
-                if self.duration > 0 and self.finished():
+                if (self.duration > 0 and self.finished() and
+                        not self.run_full_duration):
                     break
                 next_tick += PERIOD
                 delay = next_tick - time.monotonic()
@@ -407,6 +559,9 @@ class Simulation:
                 else:
                     next_tick = time.monotonic()
         finally:
+            stats_response = self.bridge.request("CMD stats")
+            if stats_response and stats_response.startswith("ACK "):
+                self.last_stats = parse_stats(stats_response[4:])
             self.bridge.close()
             if web_server is not None:
                 web_server.shutdown()
@@ -423,6 +578,13 @@ class Simulation:
                 fault for fault in self.observed_faults if fault != 0
             ),
             "fault_events": list(self.fault_events),
+            "applied_events": list(self.applied_events),
+            "event_gates": list(self.event_gates.values()),
+            "event_checks": list(self.event_checks),
+            "max_locked_count": self.max_locked_count,
+            "max_green_count": self.max_green_count,
+            "injections": list(self.injections),
+            "stats": self.last_stats,
         }
 
 
@@ -435,8 +597,22 @@ def parse_stats(text):
         try:
             stats[key] = int(value, 10)
         except ValueError:
-            stats[key] = value
+            if key == "hist":
+                try:
+                    buckets = [int(item, 10) for item in value.split(",")]
+                    stats[key] = buckets
+                except ValueError:
+                    stats[key] = value
+            else:
+                stats[key] = value
     return stats
+
+
+def reset_stats(bridge):
+    response = bridge.request("CMD stats reset")
+    if response != "ACK stats reset requested":
+        raise RuntimeError("could not reset voter statistics: {}".format(
+            response or "no response"))
 
 
 def reset_bridge(bridge):
@@ -559,7 +735,14 @@ def main():
     parser.add_argument(
         "--reset-before-script", action="store_true",
         help="request an operator reset before a scripted run")
+    parser.add_argument(
+        "--reset-stats", action="store_true",
+        help="clear voter timing statistics before a scripted run")
     parser.add_argument("--fault-hooks", action="store_true")
+    parser.add_argument("--auto-reset", action="store_true",
+                        help="automatically reset after a fault when clear")
+    parser.add_argument("--fault-soak", action="store_true",
+                        help="inject seeded faults every 60 seconds")
     parser.add_argument("--dispatcher", choices=("fuzz",))
     parser.add_argument("--seed", type=int, default=1)
     arguments = parser.parse_args()
@@ -570,29 +753,59 @@ def main():
     bridge = BridgeClient(arguments.host, arguments.port)
     if arguments.reset_before_script:
         reset_bridge(bridge)
+    if arguments.reset_stats:
+        reset_stats(bridge)
     simulation = Simulation(
         bridge,
         events=scenario["events"] if scenario else None,
         duration=float(scenario["duration"]) if scenario else 0.0,
         fault_hooks=arguments.fault_hooks,
         dispatcher=arguments.dispatcher == "fuzz",
-        seed=arguments.seed)
+        seed=arguments.seed,
+        auto_reset=arguments.auto_reset or
+        bool(scenario and scenario.get("auto_reset")),
+        fault_soak=arguments.fault_soak or
+        bool(scenario and scenario.get("fault_soak")),
+        run_full_duration=bool(
+            scenario and scenario.get("run_full_duration")))
     result = simulation.run(
         serve_web=scenario is None,
         web_host=arguments.web_host, web_port=arguments.web_port)
     if scenario is not None:
         modes = ",".join(result["observed_modes"]) or "none"
-        print("{}: elapsed={:.2f}s completed={} modes={} faults={} "
+        print("{}: elapsed={:.2f}s completed={} modes={} fault_events={} "
               "observer_violations={}".format(
                   scenario.get("name", "scenario"), result["elapsed"],
-                  result["completed"], modes, len(result["fault_codes"]),
+                  result["completed"], modes, len(result["fault_events"]),
                   len(result["violations"])))
         expectations = scenario.get("expect", {})
         passed = True
-        expected_mode = expectations.get("mode")
-        if expected_mode and result["observed_modes"] != [expected_mode]:
-            print("ACCEPTANCE FAILED: expected mode {} throughout".format(
-                expected_mode))
+        stable_mode = expectations.get(
+            "stable_mode", expectations.get("mode"))
+        if (stable_mode and
+                result["observed_modes"] != [stable_mode]):
+            print("ACCEPTANCE FAILED: expected stable mode {}".format(
+                stable_mode))
+            passed = False
+        if expectations.get("ghost_hold_until_reset") and (
+                not result["event_checks"] or
+                not all(check["hold_until_reset"] and
+                        check["hold_passed"] and
+                        check["hold_samples"] > 0 and
+                        check["reset_seen"]
+                        for check in result["event_checks"])):
+            print("ACCEPTANCE FAILED: ghost lock/red hold before reset")
+            passed = False
+        final_mode = expectations.get("final_mode")
+        if final_mode and MODE_NAMES[result["output"]["mode"]] != final_mode:
+            print("ACCEPTANCE FAILED: expected final mode {}".format(
+                final_mode))
+            passed = False
+        expected_final_locked = expectations.get("final_locked")
+        if (expected_final_locked is not None and
+                result["output"]["locked"] != expected_final_locked):
+            print("ACCEPTANCE FAILED: expected final locked mask {}".format(
+                expected_final_locked))
             passed = False
         expected_faults = expectations.get("fault_codes")
         if (expected_faults is not None and
@@ -600,12 +813,73 @@ def main():
             print("ACCEPTANCE FAILED: expected fault codes {}".format(
                 expected_faults))
             passed = False
+        allowed_faults = expectations.get("fault_code_any_of")
+        if (allowed_faults is not None and
+                not set(allowed_faults).intersection(result["fault_codes"])):
+            print("ACCEPTANCE FAILED: expected one fault code from {}".format(
+                allowed_faults))
+            passed = False
+        expected_completed = expectations.get("completed", True)
+        if (expected_completed is not None and
+                result["completed"] != expected_completed):
+            print("ACCEPTANCE FAILED: completed expected {}".format(
+                expected_completed))
+            passed = False
+        expected_locks = expectations.get("max_locked_count")
+        if (expected_locks is not None and
+                result["max_locked_count"] != expected_locks):
+            print("ACCEPTANCE FAILED: max locked count expected {}".format(
+                expected_locks))
+            passed = False
+        expected_epoch_b = expectations.get("epoch_b")
+        if (expected_epoch_b is not None and
+                result["stats"].get("epoch_b") != expected_epoch_b):
+            print("ACCEPTANCE FAILED: expected epoch_b={}".format(
+                expected_epoch_b))
+            passed = False
+        if expectations.get("ghost_check") and (
+                not result["event_checks"] or
+                not all(check["passed"] for check in result["event_checks"])):
+            print("ACCEPTANCE FAILED: ghost did not force red while locked")
+            passed = False
+        expected_injections = expectations.get("injections")
+        if (expected_injections is not None and
+                len(result["injections"]) != expected_injections):
+            print("ACCEPTANCE FAILED: expected {} injected faults".format(
+                expected_injections))
+            passed = False
+        if expectations.get("every_injection_safe") and any(
+                injection["fault"] is None
+                for injection in result["injections"]):
+            print("ACCEPTANCE FAILED: an injection did not produce SAFE")
+            passed = False
+        minimum_safe_events = expectations.get("minimum_safe_events")
+        if (minimum_safe_events is not None and
+                len(result["fault_events"]) < minimum_safe_events):
+            print("ACCEPTANCE FAILED: expected at least {} SAFE entries".format(
+                minimum_safe_events))
+            passed = False
+        if expectations.get("minimum_duration") is not None and (
+                result["elapsed"] < expectations["minimum_duration"]):
+            print("ACCEPTANCE FAILED: scenario ended before required duration")
+            passed = False
+        if expectations.get("histogram") and not result["stats"].get("hist"):
+            print("ACCEPTANCE FAILED: QNX round histogram missing")
+            passed = False
+        if expectations.get("no_fault_events") and result["fault_events"]:
+            print("ACCEPTANCE FAILED: unexpected fault events occurred")
+            passed = False
         for violation in result["violations"]:
             print("VIOLATION " + violation)
         for event in result["fault_events"]:
             print("FAULT t={:.2f}s code={}".format(
                 event["t"], event["fault"]))
-        if (not result["completed"] or result["violations"] or not passed):
+        for check in result["event_checks"]:
+            print("GHOST t={:.2f}s route=R{} passed={}".format(
+                check.get("t", 0.0), check["route"], check["passed"]))
+        result["scenario"] = scenario.get("name", "scenario")
+        print("RESULT_JSON " + json.dumps(result, sort_keys=True))
+        if result["violations"] or not passed:
             return 1
     return 0
 

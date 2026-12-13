@@ -1,0 +1,14 @@
+Command: python3 host/sim.py --script host/scenarios/F7.json --reset-before-script --reset-stats --dispatcher fuzz --seed 7
+F7: elapsed=600.04s completed=True modes=NORMAL,SAFE fault_events=11 observer_violations=0
+FAULT t=5.10s code=1
+FAULT t=65.15s code=2
+FAULT t=125.13s code=2
+FAULT t=185.20s code=2
+FAULT t=245.11s code=1
+FAULT t=305.11s code=1
+FAULT t=365.11s code=2
+FAULT t=425.13s code=2
+FAULT t=484.41s code=3
+FAULT t=485.11s code=1
+FAULT t=545.12s code=2
+RESULT_JSON {"applied_events": [], "completed": true, "elapsed": 600.0420004510001, "event_checks": [], "event_gates": [], "fault_codes": [1, 2, 3], "fault_events": [{"fault": 1, "t": 5.1}, {"fault": 2, "t": 65.15}, {"fault": 2, "t": 125.13}, {"fault": 2, "t": 185.2}, {"fault": 1, "t": 245.11}, {"fault": 1, "t": 305.11}, {"fault": 2, "t": 365.11}, {"fault": 2, "t": 425.13}, {"fault": 3, "t": 484.41}, {"fault": 1, "t": 485.11}, {"fault": 2, "t": 545.12}], "injections": [{"command": "flip b 3", "fault": 1, "t": 5.0}, {"command": "stall a 100", "fault": 2, "t": 65.0}, {"command": "stall a 100", "fault": 2, "t": 125.03}, {"command": "stall a 100", "fault": 2, "t": 185.05}, {"command": "flip b 3", "fault": 1, "t": 245.01}, {"command": "flip b 3", "fault": 1, "t": 305.01}, {"command": "stall a 100", "fault": 2, "t": 365.01}, {"command": "stall a 100", "fault": 2, "t": 425.03}, {"command": "flip b 3", "fault": 1, "t": 485.01}, {"command": "stall a 100", "fault": 2, "t": 545.01}], "max_green_count": 1, "max_locked_count": 1, "observed_modes": ["NORMAL", "SAFE"], "output": {"fault": 0, "green": 0, "locked": 0, "mode": 1, "point_cmd": 2, "seq": 11991}, "scenario": "F7", "stats": {"cycle": 11994, "epoch_a": 1, "epoch_b": 1, "fault": 0, "faults": 11, "hist": [0, 0, 0, 0, 0, 0, 0, 750, 5348, 4981, 850, 40, 9, 6, 1, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "max_us": 102730, "mode": "NORMAL", "p50_us": 256, "p99_us": 1024}, "violations": []}

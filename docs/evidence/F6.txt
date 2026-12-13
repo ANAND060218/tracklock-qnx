@@ -1,0 +1,7 @@
+Command: python3 host/sim.py --script host/scenarios/F6.json --reset-before-script --reset-stats 
+F6: elapsed=60.02s completed=True modes=NORMAL fault_events=0 observer_violations=0
+RESULT_JSON {"applied_events": [{"t": 0.0, "type": "request"}, {"t": 8.0, "type": "request"}, {"t": 24.0, "type": "request"}, {"t": 32.0, "type": "request"}], "completed": true, "elapsed": 60.018335578000006, "event_checks": [], "event_gates": [], "fault_codes": [], "fault_events": [], "injections": [], "max_green_count": 1, "max_locked_count": 1, "observed_modes": ["NORMAL"], "output": {"fault": 0, "green": 0, "locked": 0, "mode": 1, "point_cmd": 2, "seq": 1201}, "scenario": "F6", "stats": {"cycle": 1204, "epoch_a": 1, "epoch_b": 1, "fault": 0, "faults": 0, "hist": [0, 0, 0, 0, 0, 0, 0, 129, 508, 491, 46, 15, 11, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "max_us": 11932, "mode": "NORMAL", "p50_us": 256, "p99_us": 2048}, "violations": []}
+hog complete: priority=20 duration=60 s work=1100145016
+p50_us: F0=512 us F6=256 us
+p99_us: F0=2048 us F6=2048 us
+max_us: F0=4310 us F6=11932 us

@@ -3,6 +3,7 @@ set -euo pipefail
 
 QNX_QEMU_DIR="${QNX_QEMU_DIR:-/mnt/d/qnx800/images/qemu/qemu}"
 QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
+QNX_VCPUS="${QNX_VCPUS:-2}"
 SERIAL_PORT="${QNX_SERIAL_PORT:-5556}"
 
 if [[ ! -d "$QNX_QEMU_DIR/output" ]]; then
@@ -26,7 +27,7 @@ fi
 exec "$QEMU_BIN" \
     -accel tcg,thread=multi \
     -cpu max \
-    -smp 2 \
+    -smp "$QNX_VCPUS" \
     -m 2G \
     -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 \
     -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:5555-:5555 \

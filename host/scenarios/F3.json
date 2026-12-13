@@ -1,0 +1,16 @@
+{
+  "name": "F3",
+  "duration": 60,
+  "auto_reset": true,
+  "expect": {
+    "completed": true,
+    "fault_codes": [1],
+    "final_mode": "NORMAL",
+    "minimum_safe_events": 1
+  },
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {"t": 0, "type": "cmd", "text": "flip b 3", "when_green": 1},
+    {"t": 12, "type": "request", "route": 2}
+  ]
+}

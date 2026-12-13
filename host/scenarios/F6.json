@@ -1,0 +1,19 @@
+{
+  "name": "F6",
+  "duration": 60,
+  "run_full_duration": true,
+  "expect": {
+    "completed": true,
+    "final_mode": "NORMAL",
+    "histogram": true,
+    "minimum_duration": 60,
+    "no_fault_events": true,
+    "mode": "NORMAL"
+  },
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {"t": 8, "type": "request", "route": 2},
+    {"t": 24, "type": "request", "route": 1},
+    {"t": 32, "type": "request", "route": 2}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "F2",
+  "duration": 60,
+  "auto_reset": true,
+  "expect": {
+    "completed": true,
+    "fault_codes": [2],
+    "final_mode": "NORMAL",
+    "minimum_safe_events": 1
+  },
+  "events": [
+    {"t": 2, "type": "cmd", "text": "stall a 100"},
+    {"t": 12, "type": "request", "route": 1},
+    {"t": 20, "type": "request", "route": 2}
+  ]
+}

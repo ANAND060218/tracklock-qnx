@@ -62,7 +62,7 @@ static int read_status(resmgr_context_t *ctp, io_read_t *message,
                        void *ocb_data)
 {
     iofunc_ocb_t *ocb = ocb_data;
-    char text[192];
+    char text[1024];
     uint64_t buckets[VOTE_HISTOGRAM_BUCKETS];
     uint64_t samples;
     uint64_t p50;
@@ -70,6 +70,8 @@ static int read_status(resmgr_context_t *ctp, io_read_t *message,
     uint64_t max_us;
     unsigned int length;
     unsigned int amount;
+    unsigned int index;
+    int formatted;
     int nonblock;
     int result = iofunc_read_verify(ctp, message, ocb, &nonblock);
 
@@ -85,10 +87,10 @@ static int read_status(resmgr_context_t *ctp, io_read_t *message,
     max_us = shared_control->max_us;
     p50 = percentile(buckets, samples, 50u);
     p99 = percentile(buckets, samples, 99u);
-    length = (unsigned int)snprintf(
+    formatted = snprintf(
         text, sizeof(text),
         "mode=%s cycle=%u fault=%u faults=%llu epoch_a=%u epoch_b=%u "
-        "p50_us=%llu p99_us=%llu max_us=%llu\n",
+        "p50_us=%llu p99_us=%llu max_us=%llu hist=",
         shared_control->mode == VOTE_NORMAL ? "NORMAL" :
         shared_control->mode == VOTE_SAFE ? "SAFE" : "INIT",
         shared_control->cycle, shared_control->fault,
@@ -96,6 +98,29 @@ static int read_status(resmgr_context_t *ctp, io_read_t *message,
         shared_control->expected_epoch[0], shared_control->expected_epoch[1],
         (unsigned long long)p50, (unsigned long long)p99,
         (unsigned long long)max_us);
+    if (formatted < 0 || (size_t)formatted >= sizeof(text)) {
+        unlock_control();
+        return _RESMGR_ERRNO(EOVERFLOW);
+    }
+    length = (unsigned int)formatted;
+    for (index = 0u; index < VOTE_HISTOGRAM_BUCKETS; ++index) {
+        int appended = snprintf(
+            text + length, sizeof(text) - length, "%s%llu",
+            index == 0u ? "" : ",",
+            (unsigned long long)buckets[index]);
+        if (appended < 0 ||
+            (size_t)appended >= sizeof(text) - length) {
+            unlock_control();
+            return _RESMGR_ERRNO(EOVERFLOW);
+        }
+        length += (unsigned int)appended;
+    }
+    if (length + 1u >= sizeof(text)) {
+        unlock_control();
+        return _RESMGR_ERRNO(EOVERFLOW);
+    }
+    text[length++] = '\n';
+    text[length] = '\0';
     unlock_control();
     if (message->i.nbytes == 0u || ocb->offset < 0 ||
         (uint64_t)ocb->offset >= length) {

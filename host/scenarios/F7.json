@@ -1,0 +1,15 @@
+{
+  "name": "F7",
+  "duration": 600,
+  "auto_reset": true,
+  "fault_soak": true,
+  "run_full_duration": true,
+  "expect": {
+    "completed": null,
+    "every_injection_safe": true,
+    "injections": 10,
+    "minimum_duration": 600,
+    "minimum_safe_events": 10
+  },
+  "events": []
+}

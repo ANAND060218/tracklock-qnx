@@ -1,0 +1,4 @@
+Command: python3 host/sim.py --script host/scenarios/F2.json --reset-before-script --reset-stats 
+F2: elapsed=28.27s completed=True modes=NORMAL,SAFE fault_events=1 observer_violations=0
+FAULT t=2.16s code=2
+RESULT_JSON {"applied_events": [{"t": 2.0, "type": "cmd"}, {"t": 12.02, "type": "request"}, {"t": 20.02, "type": "request"}], "completed": true, "elapsed": 28.2732547530004, "event_checks": [], "event_gates": [], "fault_codes": [2], "fault_events": [{"fault": 2, "t": 2.16}], "injections": [], "max_green_count": 1, "max_locked_count": 1, "observed_modes": ["NORMAL", "SAFE"], "output": {"fault": 0, "green": 0, "locked": 0, "mode": 1, "point_cmd": 2, "seq": 564}, "scenario": "F2", "stats": {"cycle": 1306, "epoch_a": 1, "epoch_b": 2, "fault": 0, "faults": 4, "hist": [0, 0, 0, 0, 0, 0, 0, 12, 218, 249, 74, 10, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "max_us": 101822, "mode": "NORMAL", "p50_us": 512, "p99_us": 2048}, "violations": []}

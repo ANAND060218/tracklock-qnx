@@ -60,8 +60,11 @@ case "$TARGET" in
                  "$ROOT_DIR/tools/votetest_faults.c"
                  "$ROOT_DIR/engine/crc32.c")
         ;;
+    hog)
+        SOURCES=("$ROOT_DIR/tools/hog.c")
+        ;;
     *)
-        printf 'Unknown build target: %s (hello, ilk_a, ilk_b, chtest, ilk_vote, sup, ilk_io, votetest)\n' \
+        printf 'Unknown build target: %s (hello, ilk_a, ilk_b, chtest, ilk_vote, sup, ilk_io, votetest, hog)\n' \
             "$TARGET" >&2
         exit 2
         ;;

@@ -1,0 +1,14 @@
+{
+  "name": "F5",
+  "duration": 20,
+  "expect": {
+    "completed": true,
+    "final_mode": "NORMAL",
+    "max_locked_count": 1,
+    "mode": "NORMAL"
+  },
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {"t": 0, "type": "request", "route": 2}
+  ]
+}

@@ -1,0 +1,31 @@
+
+Supervisor process log:
+spawned ilk_vote pid=1617943
+spawned ilk_a pid=1617947 epoch=1
+ilk_vote attached name=tracklock/voter device=/dev/interlock
+ilk_a attached name=tracklock/ch_a epoch=1
+spawned ilk_b pid=1617949 epoch=1
+ilk_b attached name=tracklock/ch_b epoch=1
+spawned ilk_io pid=1617950
+ilk_io listening port=5555 voter=tracklock/voter
+mode INIT->NORMAL cycle=3
+interlock command bytes=11 text=stats reset
+mode -> SAFE fault=6
+interlock command bytes=5 text=reset
+reset accepted; mode SAFE->NORMAL
+interlock command bytes=11 text=stats reset
+dispatch_handler /dev/interlock: No such process
+child ilk_b exit status=9
+spawned ilk_b pid=1622045 epoch=2
+interlock command bytes=9 text=epoch b 2
+MsgSend channelilk_b attached name=tracklock/ch_b epoch=2
+: Bad file descriptor
+mode -> SAFE fault=9
+slay command exited unsuccessfully
+interlock command bytes=5 text=reset
+interlock command bytes=5 text=reset
+reset accepted; mode SAFE->NORMAL
+mode -> SAFE fault=6
+
+Dedicated supervisor recovery timing log:
+recovery child=ilk_b epoch=2 recovery_us=24128

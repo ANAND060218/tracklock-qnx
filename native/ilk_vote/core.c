@@ -84,6 +84,7 @@ static int handle_input(voter_core_t *voter, const ilk_in_t *input,
 {
     vote_control_t *control = voter->control;
     state_t next;
+    inputs_t round_inputs = input->inputs;
     uint8_t round_fault;
     uint32_t cycle;
     uint64_t started = ClockCycles();
@@ -106,12 +107,17 @@ static int handle_input(voter_core_t *voter, const ilk_in_t *input,
         cycle = ++control->cycle;
         *mode = control->mode;
         *fault = control->fault;
+        if (*mode == VOTE_NORMAL && control->reset_pending != 0u &&
+            input->inputs.occ == 0u) {
+            round_inputs.reset = 1u;
+            control->reset_pending = 0u;
+        }
         control_unlock(control);
     } else {
         return 0;
     }
     round_fault = voter_round(control, input->seq, &voter->committed,
-                              &input->inputs, &next);
+                              &round_inputs, &next);
     ended = ClockCycles();
     if (cycles_per_second == 0u) {
         fprintf(stderr, "SYSPAGE qtime cycles_per_sec is zero\n");
@@ -191,9 +197,17 @@ void voter_core_init(voter_core_t *voter, vote_control_t *control)
 
 void voter_core_stale(voter_core_t *voter)
 {
+    uint8_t fault;
+
     voter->init_matches = 0u;
     voter->reset_matches = 0u;
-    force_safe(voter->control, FAULT_STALE_INPUT);
+    if (!control_lock(voter->control)) {
+        return;
+    }
+    fault = voter->control->mode == VOTE_SAFE ?
+            voter->control->fault : FAULT_STALE_INPUT;
+    control_unlock(voter->control);
+    force_safe(voter->control, fault);
 }
 
 void voter_core_malformed(voter_core_t *voter)

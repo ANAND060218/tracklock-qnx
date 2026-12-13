@@ -1,0 +1,17 @@
+make: Entering directory '/mnt/d/Qnx'
+python3 tools/gen_layout.py --check
+layout header: current
+./build/explore
+states=20 transitions=15380 violations=0 boundary_states=34 boundary_transitions=26146 ab_equal=yes crc32=ok
+./scripts/run_mutants.sh
+CAUGHT M01
+CAUGHT M02
+CAUGHT M03
+CAUGHT M04
+CAUGHT M05
+CAUGHT M06
+CAUGHT M07
+CAUGHT M08
+CAUGHT M09
+CAUGHT M10
+make: Leaving directory '/mnt/d/Qnx'

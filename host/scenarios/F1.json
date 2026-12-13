@@ -1,0 +1,17 @@
+{
+  "name": "F1",
+  "duration": 60,
+  "auto_reset": true,
+  "expect": {
+    "completed": true,
+    "fault_code_any_of": [3, 9],
+    "final_mode": "NORMAL",
+    "minimum_safe_events": 1,
+    "epoch_b": 2
+  },
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {"t": 0, "type": "cmd", "text": "kill b", "when_green": 1},
+    {"t": 12, "type": "request", "route": 2}
+  ]
+}
