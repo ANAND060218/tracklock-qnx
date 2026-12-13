@@ -1,11 +1,9 @@
 # TrackLock
 
 TrackLock is a QNX 8.0 railway-junction interlocking proof-of-concept. The
-current implementation scope is M0 (QEMU/SSH setup and QNX hello-world), M1
-(portable C engine, exhaustive host-side exploration, and mutation tests), M2
-(native QNX message channels), and M3 (the voter, safe-state handling, operator
-device, and channel supervisor), and M4 (the TCP bridge, train simulator, and
-operator view).
+current implementation scope is M0-M6: QEMU/SSH setup, a portable C engine and
+host proof, QNX message channels, voter and supervisor, bridge and operator
+view, fault scenarios and report, and project documentation.
 
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
@@ -16,6 +14,68 @@ contract: if point detection becomes wrong or unknown while a signal is green,
 the signal is made red in that cycle. This is required to satisfy P4 as written;
 the listed step-5 rule only mentions occupancy and otherwise permits a P4
 counterexample.
+
+## Reproduce from a fresh clone
+
+The tested environment is Windows 11, WSL2 Ubuntu 24.04, QNX SDP 8.0,
+QEMU 8.2.2, and an x86_64 QNX guest. The current QNX setup has no `/dev/kvm`;
+QEMU uses TCG, so timing results are noisy. The build helper uses `qcc` in WSL
+when available, otherwise it invokes the Windows-hosted SDK. Set paths for
+your installation rather than copying the example paths blindly.
+
+1. Install WSL2 Ubuntu 24.04, QNX SDP 8.0, and the QNX QEMU image. In WSL,
+   install the host tools `make`, GCC, Python 3, OpenSSH, and QEMU.
+2. Clone this repository, then in WSL change to its directory. For the tested
+   Windows-hosted SDK/image, configure:
+
+   ```sh
+   export QNX_SDP_WSL=/mnt/d/qnx800
+   export QNX_QEMU_DIR=/mnt/d/qnx800/images/qemu/qemu
+   export QNX_SSH_KEY="$HOME/.ssh/tracklock-qnx-ed25519"
+   ```
+
+   `QNX_SDP_WSL` must contain `qnxsdp-env.sh`; `QNX_QEMU_DIR` must contain
+   the prepared `output/ifs.bin` and `output/disk-qemu.vmdk` image files.
+   The build helper also supports a Linux-hosted SDK when its `qcc` is on
+   `PATH`.
+3. Configure SSH public-key access for the QNX guest's `qnxuser` account.
+   Keep the private key outside the repository. The scripts use the key path
+   in `QNX_SSH_KEY`, SSH port 2222, and the QNX guest's `/data` directory.
+   The tested guest also permits non-interactive `sudo -n` for `qnxuser`;
+   the scenario runner uses it to launch and inspect the demo processes.
+   On first connection, verify the guest host key before accepting it; the
+   QNX license or web-account credentials are not SSH credentials.
+4. If the guest is not already running, start it from WSL:
+
+   ```sh
+   QNX_VCPUS=4 bash scripts/run_qemu.sh
+   ssh -p 2222 -i "$QNX_SSH_KEY" -o IdentitiesOnly=yes \
+     qnxuser@localhost uname -a
+   ```
+
+   The expected identity includes `QNX 8.0.0` and `x86_64`. Four vCPUs were
+   used for the recorded M5 load test; the launcher defaults to two.
+5. From the repository root in WSL, run the fresh-clone acceptance scenario:
+
+   ```sh
+   bash scripts/scenarios.sh F0
+   ```
+
+   This runs host checks, builds and deploys the QNX programs, starts the
+   supervisor, waits for the bridge, and runs F0 end to end. Expected summary:
+   `modes=NORMAL`, `faults=0`, and `observer_violations=0`. Raw output is saved
+   to `docs/evidence/F0.txt`.
+
+The full M5 suite, including its ten-minute F7 soak, is `bash
+scripts/scenarios.sh all`. It takes longer than F0 and requires the QNX guest
+and SSH key to remain available. On a guest already started with two vCPUs,
+stop it cleanly and restart with `QNX_VCPUS=4` before reproducing the recorded
+F6 timing run. The scripts refuse to silently reuse a running QEMU process.
+
+For the interactive view, start the QNX supervisor (for example by running
+F0), then run `python3 host/sim.py --fault-hooks` in another WSL terminal and
+open `http://localhost:8080`. It runs continuously until stopped with
+Ctrl+C. Fault-hook controls are for this demo only.
 
 ## M0 environment
 
@@ -120,8 +180,8 @@ When no bridge is feeding inputs, the voter intentionally enters SAFE with
 STALE_INPUT after 150 ms. QEMU TCG timing is noisy; the histogram is
 observational evidence, not a hard-real-time guarantee.
 
-See `docs/evidence/` for the saved M0-M4 test output. The original build
-contract is in `SPEC.md`.
+See the evidence map below for saved M0-M5 output. The original build contract
+is in `SPEC.md`.
 
 ## M4 bridge, simulator, and view
 
@@ -165,3 +225,67 @@ B-output-flip injections. The interactive simulator runs continuously until
 you stop it with Ctrl+C in its terminal; this is expected while the live view is
 open. The view separates the latched fault, reset guidance, and simulator
 uptime. M4 F0 evidence is saved in `docs/evidence/M4-F0.txt`.
+
+## M5 scenarios and report
+
+`scripts/scenarios.sh all` records F0-F7, runs the host unit tests and
+exhaustive proof/mutants, builds and deploys the QNX programs, then generates
+the offline report. The HTML has inline styling and an inline SVG histogram;
+it needs no CDN or network access. The F7 evidence contains ten scheduled
+fault injections and eleven SAFE fault entries: an additional
+`TIMEOUT_B` event occurred near 484 seconds. The report preserves that
+actual result rather than hiding it.
+
+F4's generic `completed` flag is false because the scripted trains did not
+both finish their journeys; its required ghost-occupancy checks nevertheless
+passed (`hold_passed=true`, reset observed, no observer violations). Interpret
+that row together with [F4.txt](docs/evidence/F4.txt), not as a failed ghost
+assertion. F6's recorded four-vCPU run had F0/F6 p50 values of 512/256 us,
+p99 values of 2048/2048 us, and maxima of 4310/11932 us. A separate earlier
+two-vCPU load run produced a timeout; these QEMU measurements are
+environment-specific observations, not real-time guarantees.
+
+## Evidence map
+
+| Milestone / test | Saved evidence |
+|---|---|
+| M0 environment, QNX hello world, guest identity | [M0-env.txt](docs/evidence/M0-env.txt), [M0-hello.txt](docs/evidence/M0-hello.txt), [M0-uname.txt](docs/evidence/M0-uname.txt) |
+| M1 exhaustive proof and mutations | [M1-explore.txt](docs/evidence/M1-explore.txt), [M1-mutants.txt](docs/evidence/M1-mutants.txt) |
+| M2 QNX channel protocol test | [M2-chtest.txt](docs/evidence/M2-chtest.txt) |
+| M3 voter faults, recovery and resource manager | [M3-faults.txt](docs/evidence/M3-faults.txt) |
+| M4 build, F0 and browser test/screenshot | [M4-build.txt](docs/evidence/M4-build.txt), [M4-F0.txt](docs/evidence/M4-F0.txt), [M4-browser-check.txt](docs/evidence/M4-browser-check.txt), [M4-view.png](docs/evidence/M4-view.png) |
+| M5 F0-F7 guest runs | [F0.txt](docs/evidence/F0.txt), [F1.txt](docs/evidence/F1.txt), [F1-slog.txt](docs/evidence/F1-slog.txt), [F2.txt](docs/evidence/F2.txt), [F3.txt](docs/evidence/F3.txt), [F4.txt](docs/evidence/F4.txt), [F5.txt](docs/evidence/F5.txt), [F6.txt](docs/evidence/F6.txt), [F6-hist.csv](docs/evidence/F6-hist.csv), [F6-comparison.txt](docs/evidence/F6-comparison.txt), [F7.txt](docs/evidence/F7.txt) |
+| M5 host checks and report | [M5-host-tests.txt](docs/evidence/M5-host-tests.txt), [M5-host-check.txt](docs/evidence/M5-host-check.txt), [M5-report.txt](docs/evidence/M5-report.txt), [M5-report-check.txt](docs/evidence/M5-report-check.txt), [report.html](docs/evidence/report.html) |
+| Research / environment references | [collision.md](docs/evidence/collision.md), [qnx-apis.md](docs/qnx-apis.md) |
+| M6 fresh-clone acceptance | [M6-fresh-clone-F0.txt](docs/evidence/M6-fresh-clone-F0.txt) |
+
+## Architecture and safety notes
+
+See [docs/architecture.md](docs/architecture.md) for the process/data-flow
+overview and [docs/safety-case.md](docs/safety-case.md) for claims, evidence,
+assumptions, and limitations. The QNX API signatures verified against the
+installed SDK are recorded in [docs/qnx-apis.md](docs/qnx-apis.md).
+
+## Submission status, attribution, and limits
+
+M0-M6 implementation and documentation are complete. M7 is not complete:
+there is no public demo video or submitted Devpost entry yet, and the
+repository must still be made public by its owner. Do not describe this
+workspace as a finished hackathon submission until those owner-controlled
+steps are done.
+
+AI assistance was substantial. An AI assistant using Copilot SDK in VS Code
+assisted with implementation, debugging, test/scenario tooling, and
+documentation. The project owner supplied the original idea and requirements
+and should disclose AI assistance in the submission. No other hackathon
+entrant's code was copied. QNX APIs were checked against the installed QNX SDP
+headers and documented references; the codelab uses the QNX codelab metadata
+and authoring conventions, not copied implementation code. TrackLock is
+licensed under the root [MIT license](LICENSE).
+
+No EN 50126, EN 50128, or EN 50129 certification or SIL level is claimed.
+Both decision engines were written for this project by the same authoring
+team and are diversity-light. There are no field sensors, railway hardware,
+or real interlocking data in this prototype. The host simulator supplies
+occupancy/point observations. The project logs to process output and a
+recovery text file; it does not currently use QNX `slog2`.
