@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -8,1 +8,1 @@
+-    return in->valid == 1u && in->occ <= UINT8_C(0x0F) &&
++    return in->occ <= UINT8_C(0x0F) &&

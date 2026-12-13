@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -78,1 +78,1 @@
+-    if ((next->green & GREEN_R1) != 0u && ((in->occ & route_mask[0]) != 0u || in->point_det != required_point[0])) {
++    if (0) {

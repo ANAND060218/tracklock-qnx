@@ -1,0 +1,1 @@
+states=20 transitions=15380 violations=0 boundary_states=34 boundary_transitions=26146 ab_equal=yes crc32=ok

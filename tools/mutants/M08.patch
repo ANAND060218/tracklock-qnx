@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -101,1 +101,1 @@
+-            next->point_cmd = required_point[1];
++            next->point_cmd = state->point_cmd;

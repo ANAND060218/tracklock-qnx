@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -97,1 +97,1 @@
+-                   (in->occ & route_mask[1]) == 0u) {
++                   1u == 1u) {

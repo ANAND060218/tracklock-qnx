@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -92,1 +92,1 @@
+-    if (state->locked == 0u) {
++    if (1) {

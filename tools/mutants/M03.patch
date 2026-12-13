@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -106,1 +106,1 @@
+-    if ((next->locked & LOCK_R1) != 0u && (next->green & GREEN_R1) == 0u && next->seen[0] == 0u && (in->req & REQ_R1) != 0u && in->point_det == required_point[0] && (in->occ & route_mask[0]) == 0u) {
++    if ((next->locked & LOCK_R1) != 0u && (next->green & GREEN_R1) == 0u && next->seen[0] == 0u && (in->req & REQ_R1) != 0u && (in->occ & route_mask[0]) == 0u) {

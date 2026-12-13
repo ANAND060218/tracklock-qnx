@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -59,1 +59,1 @@
+-        next->green &= (uint8_t)~GREEN_R1;
++        next->green = next->green;

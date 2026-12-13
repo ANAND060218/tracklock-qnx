@@ -1,0 +1,5 @@
+--- a/engine/engine.c
++++ b/engine/engine.c
+@@ -56,1 +56,1 @@
+-        (next->seen[0] & LAST) != 0u &&
++        1u != 0u &&

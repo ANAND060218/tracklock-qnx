@@ -1,0 +1,18 @@
+{
+  "sections": ["T1", "T2", "J", "T3"],
+  "last_section": "T3",
+  "routes": [
+    {
+      "id": "R1",
+      "sections": ["T1", "J", "T3"],
+      "signal": "S1",
+      "required_point": "NORMAL"
+    },
+    {
+      "id": "R2",
+      "sections": ["T2", "J", "T3"],
+      "signal": "S2",
+      "required_point": "REVERSE"
+    }
+  ]
+}
