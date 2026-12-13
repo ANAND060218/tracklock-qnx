@@ -1,8 +1,9 @@
 # TrackLock
 
 TrackLock is a QNX 8.0 railway-junction interlocking proof-of-concept. The
-current implementation scope is M0 (QEMU/SSH setup and QNX hello-world) and M1
-(portable C engine, exhaustive host-side exploration, and mutation tests).
+current implementation scope is M0 (QEMU/SSH setup and QNX hello-world), M1
+(portable C engine, exhaustive host-side exploration, and mutation tests), and
+M2 (native QNX message channels and their comparison test).
 
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
@@ -40,6 +41,38 @@ The mutation patches are deliberately tested as executable changes. M02 also
 removes the `seen == 0` guard because it is redundant with the step-2 occupancy
 accumulation; removing only its explicit occupancy check cannot change behavior.
 M09's release-clear mutation is exercised by the boundary-state sweep.
+
+## M2 QNX channels
+
+The QNX-native `ilk_a` and `ilk_b` processes attach `tracklock/ch_a` and
+`tracklock/ch_b`. Requests and replies use the packed layouts and CRC32 defined
+in `native/ilk_ch/protocol.h`. A channel returns `EBADMSG` without computing
+when the message size, magic, or CRC is invalid. The x86_64 `MsgReceive` length
+check uses both `msglen` and `srcmsglen`; see the verified declarations and
+references in `docs/qnx-apis.md`.
+
+Build and deploy from WSL:
+
+```sh
+bash scripts/build.sh ilk_a
+bash scripts/build.sh ilk_b
+bash scripts/build.sh chtest
+bash scripts/deploy.sh build/ilk_a
+bash scripts/deploy.sh build/ilk_b
+bash scripts/deploy.sh build/chtest
+```
+
+In the QNX guest, start both channels with epoch 1, then run `chtest`:
+
+```sh
+nohup /data/home/qnxuser/tracklock/bin/ilk_a 1 </dev/null >/tmp/ilk_a.log 2>&1 &
+nohup /data/home/qnxuser/tracklock/bin/ilk_b 1 </dev/null >/tmp/ilk_b.log 2>&1 &
+/data/home/qnxuser/tracklock/bin/chtest
+```
+
+`chtest` sends 1,000 deterministic requests to both channels and also verifies
+that four malformed message forms per channel are rejected with `EBADMSG`.
+Evidence is saved in `docs/evidence/M2-chtest.txt`.
 
 See `docs/evidence/` for the raw M0 and M1 test output. The original build
 contract is in `SPEC.md`.

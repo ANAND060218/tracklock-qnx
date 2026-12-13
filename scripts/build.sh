@@ -4,17 +4,55 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SDP_WSL="${QNX_SDP_WSL:-/mnt/d/qnx800}"
 SDP_WIN="$(wslpath -w "$SDP_WSL")"
-SOURCE_WIN="$(wslpath -w "$ROOT_DIR/native/hello/main.c")"
-OUTPUT="$ROOT_DIR/build/hello"
+TARGET="${1:-hello}"
+SOURCES=()
+DEFINES=()
+OUTPUT="$ROOT_DIR/build/$TARGET"
 OUTPUT_WIN="$(wslpath -w "$OUTPUT")"
+INCLUDE_WSL="$ROOT_DIR/engine"
+INCLUDE_WIN="$(wslpath -w "$INCLUDE_WSL")"
+NATIVE_INCLUDE_WSL="$ROOT_DIR/native"
+NATIVE_INCLUDE_WIN="$(wslpath -w "$NATIVE_INCLUDE_WSL")"
 
 mkdir -p "$ROOT_DIR/build"
 
+case "$TARGET" in
+    hello)
+        SOURCES=("$ROOT_DIR/native/hello/main.c")
+        ;;
+    ilk_a)
+        SOURCES=("$ROOT_DIR/native/ilk_ch/main.c"
+                 "$ROOT_DIR/engine/engine.c"
+                 "$ROOT_DIR/engine/crc32.c")
+        DEFINES=(-DCHANNEL_A)
+        ;;
+    ilk_b)
+        SOURCES=("$ROOT_DIR/native/ilk_ch/main.c"
+                 "$ROOT_DIR/engine/engine_b.c"
+                 "$ROOT_DIR/engine/crc32.c")
+        DEFINES=(-DCHANNEL_B)
+        ;;
+    chtest)
+        SOURCES=("$ROOT_DIR/tools/chtest.c" "$ROOT_DIR/engine/crc32.c")
+        ;;
+    *)
+        printf 'Unknown build target: %s (hello, ilk_a, ilk_b, chtest)\n' \
+            "$TARGET" >&2
+        exit 2
+        ;;
+esac
+
 if command -v qcc >/dev/null 2>&1; then
-    qcc -Vgcc_ntox86_64 -Wall -Wextra -Werror \
-        -o "$OUTPUT" "$ROOT_DIR/native/hello/main.c"
+    qcc -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror \
+        -I "$INCLUDE_WSL" -I "$NATIVE_INCLUDE_WSL" \
+        "${DEFINES[@]}" -o "$OUTPUT" "${SOURCES[@]}"
 else
-    cmd.exe /d /c "call ${SDP_WIN}\\qnxsdp-env.bat && qcc -Vgcc_ntox86_64 -Wall -Wextra -Werror -o ${OUTPUT_WIN} ${SOURCE_WIN}"
+    SOURCE_WIN_ARGS=""
+    for source in "${SOURCES[@]}"; do
+        SOURCE_WIN_ARGS+=" $(wslpath -w "$source")"
+    done
+    DEFINE_ARGS="${DEFINES[*]}"
+    cmd.exe /d /c "call ${SDP_WIN}\\qnxsdp-env.bat >nul && qcc -Vgcc_ntox86_64 -std=c11 -Wall -Wextra -Werror -I ${INCLUDE_WIN} -I ${NATIVE_INCLUDE_WIN} ${DEFINE_ARGS} -o ${OUTPUT_WIN}${SOURCE_WIN_ARGS}"
 fi
 
-printf 'Built QNX binary: %s\n' "$OUTPUT"
+printf 'Built QNX target %s: %s\n' "$TARGET" "$OUTPUT"
