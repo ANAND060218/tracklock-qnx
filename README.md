@@ -257,7 +257,7 @@ environment-specific observations, not real-time guarantees.
 | M5 F0-F7 guest runs | [F0.txt](docs/evidence/F0.txt), [F1.txt](docs/evidence/F1.txt), [F1-slog.txt](docs/evidence/F1-slog.txt), [F2.txt](docs/evidence/F2.txt), [F3.txt](docs/evidence/F3.txt), [F4.txt](docs/evidence/F4.txt), [F5.txt](docs/evidence/F5.txt), [F6.txt](docs/evidence/F6.txt), [F6-hist.csv](docs/evidence/F6-hist.csv), [F6-comparison.txt](docs/evidence/F6-comparison.txt), [F7.txt](docs/evidence/F7.txt) |
 | M5 host checks and report | [M5-host-tests.txt](docs/evidence/M5-host-tests.txt), [M5-host-check.txt](docs/evidence/M5-host-check.txt), [M5-report.txt](docs/evidence/M5-report.txt), [M5-report-check.txt](docs/evidence/M5-report-check.txt), [report.html](docs/evidence/report.html) |
 | Research / environment references | [collision.md](docs/evidence/collision.md), [qnx-apis.md](docs/qnx-apis.md) |
-| M6 fresh-clone acceptance | [M6-fresh-clone-F0.txt](docs/evidence/M6-fresh-clone-F0.txt) |
+| M6 docs and fresh-clone acceptance | [M6-doc-check.txt](docs/evidence/M6-doc-check.txt), [M6-fresh-clone-F0.txt](docs/evidence/M6-fresh-clone-F0.txt) |
 
 ## Architecture and safety notes
 

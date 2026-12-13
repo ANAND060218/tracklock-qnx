@@ -1,0 +1,70 @@
+Command: git clone --no-hardlinks --branch main /mnt/d/Qnx /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone
+Cloning into '/mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone'...
+done.
+Updating files:  76% (76/99)Updating files:  77% (77/99)Updating files:  78% (78/99)Updating files:  79% (79/99)Updating files:  80% (80/99)Updating files:  81% (81/99)Updating files:  82% (82/99)Updating files:  83% (83/99)Updating files:  84% (84/99)Updating files:  85% (85/99)Updating files:  86% (86/99)Updating files:  87% (87/99)Updating files:  88% (88/99)Updating files:  89% (89/99)Updating files:  90% (90/99)Updating files:  91% (91/99)Updating files:  92% (92/99)Updating files:  93% (93/99)Updating files:  94% (94/99)Updating files:  95% (95/99)Updating files:  96% (96/99)Updating files:  97% (97/99)Updating files:  98% (98/99)Updating files: 100% (99/99)Updating files: 100% (99/99), done.
+
+Command: PYTHONDONTWRITEBYTECODE=1 bash scripts/scenarios.sh F0
+QNX_HOST=/mnt/d/qnx800/host/linux/x86_64
+QNX_TARGET=/mnt/d/qnx800/target/qnx
+MAKEFLAGS=-I/mnt/d/qnx800/target/qnx/usr/include
+test_histogram_requires_all_buckets (test_report.ReportTests.test_histogram_requires_all_buckets) ... ok
+test_report_contains_offline_chart_and_escaped_evidence (test_report.ReportTests.test_report_contains_offline_chart_and_escaped_evidence) ... ok
+test_parse_output_checks_sequence_and_ranges (test_sim.BridgeProtocolTests.test_parse_output_checks_sequence_and_ranges) ... ok
+test_parse_stats_preserves_all_histogram_buckets (test_sim.BridgeProtocolTests.test_parse_stats_preserves_all_histogram_buckets) ... ok
+test_green_gated_command_is_applied_after_observed_green (test_sim.InteractiveRouteTests.test_green_gated_command_is_applied_after_observed_green) ... ok
+test_ui_route_commands_request_only_the_selected_train (test_sim.InteractiveRouteTests.test_ui_route_commands_request_only_the_selected_train) ... ok
+test_disconnected_bridge_is_reported_as_red_output (test_sim.OperatorGuidanceTests.test_disconnected_bridge_is_reported_as_red_output) ... ok
+test_normal_mode_explains_route_controls (test_sim.OperatorGuidanceTests.test_normal_mode_explains_route_controls) ... ok
+test_safe_latched_mode_explains_manual_reset (test_sim.OperatorGuidanceTests.test_safe_latched_mode_explains_manual_reset) ... ok
+test_init_preflight_waits_for_normal_without_reset (test_sim.ResetPreflightTests.test_init_preflight_waits_for_normal_without_reset) ... ok
+test_safe_reset_waits_for_five_matching_empty_rounds (test_sim.ResetPreflightTests.test_safe_reset_waits_for_five_matching_empty_rounds) ... ok
+test_detects_signal_conflict_and_occupied_route (test_sim.SafetyObserverTests.test_detects_signal_conflict_and_occupied_route) ... ok
+test_detects_two_trains_in_one_section (test_sim.SafetyObserverTests.test_detects_two_trains_in_one_section) ... ok
+test_detects_unsafe_point_change_and_safe_green (test_sim.SafetyObserverTests.test_detects_unsafe_point_change_and_safe_green) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.002s
+
+OK
+make: Entering directory '/mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone'
+python3 tools/gen_layout.py
+generated engine/layout_gen.h
+python3 tools/gen_layout.py --check
+layout header: current
+mkdir -p build
+cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -Iengine -o build/explore engine/engine.c engine/engine_b.c engine/crc32.c tools/explore_support.c tools/explore.c
+./build/explore
+states=20 transitions=15380 violations=0 boundary_states=34 boundary_transitions=26146 ab_equal=yes crc32=ok
+./scripts/run_mutants.sh
+CAUGHT M01
+CAUGHT M02
+CAUGHT M03
+CAUGHT M04
+CAUGHT M05
+CAUGHT M06
+CAUGHT M07
+CAUGHT M08
+CAUGHT M09
+CAUGHT M10
+make: Leaving directory '/mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone'
+Built QNX target ilk_a: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_a
+Built QNX target ilk_b: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_b
+Built QNX target ilk_vote: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_vote
+Built QNX target ilk_io: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_io
+Built QNX target sup: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/sup
+Built QNX target hog: /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/hog
+Process sup PID 4960273 exited during stop (slay status=1): no output
+Process ilk_io PID 4964382 exited during stop (slay status=1): no output
+Process ilk_a PID 4964379 exited during stop (slay status=1): no output
+Process ilk_b PID 4964381 exited during stop (slay status=1): no output
+Process ilk_vote PID 4964375 exited during stop (slay status=1): no output
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_a to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/ilk_a
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_b to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/ilk_b
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_vote to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/ilk_vote
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/ilk_io to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/ilk_io
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/sup to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/sup
+Deployed /mnt/c/Users/anand/.copilot/session-state/c1db0102-e78e-4fbe-bfd7-4aba0207b95c/tracklock-m6-clone/build/hog to qnxuser@localhost:/data/home/qnxuser/tracklock/bin/hog
+QNX bridge ready: ACK mode=INIT cycle=0 fault=0 faults=0 epoch_a=1 epoch_b=1 p50_us=0 p99_us=0 max_us=0 hist=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Command: python3 host/sim.py --script host/scenarios/F0.json --reset-before-script --reset-stats 
+F0: elapsed=16.05s completed=True modes=NORMAL fault_events=0 observer_violations=0
+RESULT_JSON {"applied_events": [{"t": 0.0, "type": "request"}, {"t": 8.0, "type": "request"}], "completed": true, "elapsed": 16.050331123999968, "event_checks": [], "event_gates": [], "fault_codes": [], "fault_events": [], "injections": [], "max_green_count": 1, "max_locked_count": 1, "observed_modes": ["NORMAL"], "output": {"fault": 0, "green": 0, "locked": 0, "mode": 1, "point_cmd": 2, "seq": 322}, "scenario": "F0", "stats": {"cycle": 325, "epoch_a": 1, "epoch_b": 1, "fault": 0, "faults": 0, "hist": [0, 0, 0, 0, 0, 0, 0, 7, 124, 164, 26, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "max_us": 2369, "mode": "NORMAL", "p50_us": 512, "p99_us": 1024}, "violations": []}
