@@ -1,0 +1,11 @@
+/build/
+*.o
+*.d
+*.exe
+*.core
+*.log
+*.tmp
+/M0-environment-evidence.txt
+/resource.txt
+/*.pdf
+

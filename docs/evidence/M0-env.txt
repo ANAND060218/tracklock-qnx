@@ -1,0 +1,19 @@
+PS> wsl --list --verbose
+  NAME              STATE           VERSION
+
+* docker-desktop    Stopped         2
+
+  Ubuntu-24.04      Running         2
+
+
+
+PS> wsl -d Ubuntu-24.04 -- ls -l /dev/kvm
+ls: cannot access '/dev/kvm': No such file or directory
+
+PS> cmd.exe /d /c "call D:\qnx800\qnxsdp-env.bat >nul && qcc -Vgcc_ntox86_64 -v -c -o D:\Qnx\build\qcc_probe.o D:\Qnx\native\hello\main.c 2>&1 | findstr /I /C:\"gcc/12.2.0/\""
+cc: looking for gcc_ntox86_64 in D:/qnx800/host/win64/x86_64/etc/qcc/gcc/12.2.0/gcc_ntox86_64++.conf
+cc: looking for gcc_ntox86_64 in D:/qnx800/host/win64/x86_64/etc/qcc/gcc/12.2.0/gcc_ntox86_64.conf
+
+PS> wsl -d Ubuntu-24.04 -- qemu-system-x86_64 --version
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+Copyright (c) 2003-2023 Fabrice Bellard and the QEMU Project developers
