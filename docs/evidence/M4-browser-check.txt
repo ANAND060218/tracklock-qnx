@@ -1,0 +1,15 @@
+test_parse_output_checks_sequence_and_ranges (test_sim.BridgeProtocolTests.test_parse_output_checks_sequence_and_ranges) ... ok
+test_ui_route_commands_request_only_the_selected_train (test_sim.InteractiveRouteTests.test_ui_route_commands_request_only_the_selected_train) ... ok
+test_disconnected_bridge_is_reported_as_red_output (test_sim.OperatorGuidanceTests.test_disconnected_bridge_is_reported_as_red_output) ... ok
+test_normal_mode_explains_route_controls (test_sim.OperatorGuidanceTests.test_normal_mode_explains_route_controls) ... ok
+test_safe_latched_mode_explains_manual_reset (test_sim.OperatorGuidanceTests.test_safe_latched_mode_explains_manual_reset) ... ok
+test_init_preflight_waits_for_normal_without_reset (test_sim.ResetPreflightTests.test_init_preflight_waits_for_normal_without_reset) ... ok
+test_safe_reset_waits_for_five_matching_empty_rounds (test_sim.ResetPreflightTests.test_safe_reset_waits_for_five_matching_empty_rounds) ... ok
+test_detects_signal_conflict_and_occupied_route (test_sim.SafetyObserverTests.test_detects_signal_conflict_and_occupied_route) ... ok
+test_detects_two_trains_in_one_section (test_sim.SafetyObserverTests.test_detects_two_trains_in_one_section) ... ok
+test_detects_unsafe_point_change_and_safe_green (test_sim.SafetyObserverTests.test_detects_unsafe_point_change_and_safe_green) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.020s
+
+OK

@@ -4,7 +4,8 @@ TrackLock is a QNX 8.0 railway-junction interlocking proof-of-concept. The
 current implementation scope is M0 (QEMU/SSH setup and QNX hello-world), M1
 (portable C engine, exhaustive host-side exploration, and mutation tests), M2
 (native QNX message channels), and M3 (the voter, safe-state handling, operator
-device, and channel supervisor).
+device, and channel supervisor), and M4 (the TCP bridge, train simulator, and
+operator view).
 
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
@@ -26,7 +27,7 @@ counterexample.
 From WSL, `bash scripts/build.sh` compiles the QNX hello-world binary using the
 Windows-hosted QNX toolchain. `bash scripts/deploy.sh` copies it to the guest
 over the forwarded SSH port. `bash scripts/run_qemu.sh` starts the guest with
-SSH on host port 2222, the future bridge on port 5555, and the serial console
+SSH on host port 2222, the bridge on port 5555, and the serial console
 on port 5556.
 
 ## M1 host proof
@@ -94,20 +95,18 @@ priorities 55, 50, and 40.
 Build and deploy from WSL:
 
 ```sh
-for target in ilk_a ilk_b ilk_vote sup votetest; do
+for target in ilk_a ilk_b ilk_vote ilk_io sup votetest; do
   bash scripts/build.sh "$target"
   bash scripts/deploy.sh "build/$target"
 done
 ```
 
-In the QNX guest, start the supervisor, then the voter:
+In the QNX guest, start the supervisor (it starts the voter and both channels):
 
 ```sh
-nohup /data/home/qnxuser/tracklock/bin/sup \
+nohup sudo -n /data/home/qnxuser/tracklock/bin/sup \
   </dev/null >/tmp/tracklock-sup.log 2>&1 &
-nohup sudo -n /data/home/qnxuser/tracklock/bin/ilk_vote \
-  </dev/null >/tmp/tracklock-vote.log 2>&1 &
-/data/home/qnxuser/tracklock/bin/votetest script
+sudo -n /data/home/qnxuser/tracklock/bin/votetest script
 cat /dev/interlock
 ```
 
@@ -121,5 +120,48 @@ When no bridge is feeding inputs, the voter intentionally enters SAFE with
 STALE_INPUT after 150 ms. QEMU TCG timing is noisy; the histogram is
 observational evidence, not a hard-real-time guarantee.
 
-See `docs/evidence/` for the saved M0-M3 test output. The original build
+See `docs/evidence/` for the saved M0-M4 test output. The original build
 contract is in `SPEC.md`.
+
+## M4 bridge, simulator, and view
+
+The supervisor launches the voter, channels A/B, and TCP bridge. The bridge
+accepts validated `IN` lines on guest port 5555 and returns voter results as
+`OUT` lines. The host simulator runs at 50 ms, moves both trains through
+T1/T2, J, and T3, moves the points over two seconds, and runs O1-O5 safety
+observers. The inline-SVG view is served locally on port 8080.
+
+Run the host unit tests and deploy the M4 programs from WSL:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s host -p 'test_*.py' -v
+for target in ilk_a ilk_b ilk_vote ilk_io sup; do
+  bash scripts/build.sh "$target"
+  bash scripts/deploy.sh "build/$target"
+done
+```
+
+In the QNX guest, start the supervisor:
+
+```sh
+nohup sudo -n /data/home/qnxuser/tracklock/bin/sup \
+  </dev/null >/tmp/tracklock-sup.log 2>&1 &
+```
+
+From WSL, run the F0 acceptance scenario or launch the live operator view:
+
+```sh
+python3 host/sim.py --reset-before-script --script host/scenarios/F0.json
+python3 host/sim.py --fault-hooks
+```
+
+The scripted reset option sends an empty occupancy sample, requests an
+operator reset if the voter is SAFE, and confirms five matching recovery
+rounds before starting F0. Use it only after confirming the junction is clear.
+Open `http://localhost:8080` for the live junction. Request R1 and R2 one at a
+time to animate trains through the junction; reset is accepted only with clear
+occupancy. `--fault-hooks` exposes buttons for the bounded A-timeout and
+B-output-flip injections. The interactive simulator runs continuously until
+you stop it with Ctrl+C in its terminal; this is expected while the live view is
+open. The view separates the latched fault, reset guidance, and simulator
+uptime. M4 F0 evidence is saved in `docs/evidence/M4-F0.txt`.

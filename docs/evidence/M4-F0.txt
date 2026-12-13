@@ -1,0 +1,1 @@
+F0: elapsed=16.16s completed=True modes=NORMAL faults=0 observer_violations=0

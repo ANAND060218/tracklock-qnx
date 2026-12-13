@@ -1,0 +1,5 @@
+Built QNX target ilk_a: /mnt/d/Qnx/build/ilk_a
+Built QNX target ilk_b: /mnt/d/Qnx/build/ilk_b
+Built QNX target ilk_vote: /mnt/d/Qnx/build/ilk_vote
+Built QNX target ilk_io: /mnt/d/Qnx/build/ilk_io
+Built QNX target sup: /mnt/d/Qnx/build/sup

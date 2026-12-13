@@ -1,0 +1,9 @@
+{
+  "name": "F0",
+  "duration": 20,
+  "expect": {"mode": "NORMAL", "fault_codes": []},
+  "events": [
+    {"t": 0, "type": "request", "route": 1},
+    {"t": 8, "type": "request", "route": 2}
+  ]
+}

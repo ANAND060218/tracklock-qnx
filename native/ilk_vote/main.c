@@ -7,6 +7,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
@@ -14,10 +15,30 @@
 #include <time.h>
 
 #define PULSE_CODE_ROUND (_PULSE_CODE_MINAVAIL + 17)
-int main(void)
+
+static int parse_epoch(const char *text, uint32_t *epoch)
+{
+    char *end;
+    unsigned long value;
+
+    if (text[0] < '0' || text[0] > '9') {
+        return 0;
+    }
+    errno = 0;
+    value = strtoul(text, &end, 10);
+    if (errno != 0 || *end != '\0' || value == 0ul ||
+        value > UINT32_MAX) {
+        return 0;
+    }
+    *epoch = (uint32_t)value;
+    return 1;
+}
+
+int main(int argc, char **argv)
 {
     vote_control_t control;
     voter_core_t voter;
+    uint32_t expected_epoch[2] = {1u, 1u};
     name_attach_t *attach;
     struct sigevent event;
     struct itimerspec timer_spec;
@@ -28,6 +49,13 @@ int main(void)
     int resmgr_started = 0;
     int result = 1;
 
+    if ((argc != 1 && argc != 3) ||
+        (argc == 3 &&
+         (!parse_epoch(argv[1], &expected_epoch[0]) ||
+          !parse_epoch(argv[2], &expected_epoch[1])))) {
+        fprintf(stderr, "usage: %s [epoch_a epoch_b]\n", argv[0]);
+        return 2;
+    }
     if (!tracklock_set_fifo_priority(55)) {
         return 1;
     }
@@ -37,8 +65,8 @@ int main(void)
         return 1;
     }
     control.mode = VOTE_INIT;
-    control.expected_epoch[0] = 1u;
-    control.expected_epoch[1] = 1u;
+    control.expected_epoch[0] = expected_epoch[0];
+    control.expected_epoch[1] = expected_epoch[1];
     voter_core_init(&voter, &control);
     if (!interlock_resmgr_start(&control)) {
         goto cleanup;
