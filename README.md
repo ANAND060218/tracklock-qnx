@@ -2,8 +2,9 @@
 
 TrackLock is a QNX 8.0 railway-junction interlocking proof-of-concept. The
 current implementation scope is M0 (QEMU/SSH setup and QNX hello-world), M1
-(portable C engine, exhaustive host-side exploration, and mutation tests), and
-M2 (native QNX message channels and their comparison test).
+(portable C engine, exhaustive host-side exploration, and mutation tests), M2
+(native QNX message channels), and M3 (the voter, safe-state handling, operator
+device, and channel supervisor).
 
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
@@ -74,5 +75,51 @@ nohup /data/home/qnxuser/tracklock/bin/ilk_b 1 </dev/null >/tmp/ilk_b.log 2>&1 &
 that four malformed message forms per channel are rejected with `EBADMSG`.
 Evidence is saved in `docs/evidence/M2-chtest.txt`.
 
-See `docs/evidence/` for the raw M0 and M1 test output. The original build
+## M3 voter and supervisor
+
+The voter accepts the bridge input protocol at `tracklock/voter`, requires
+matching channel replies, checks reply CRC/sequence/epoch, and exposes a
+latched SAFE mode. Reset is accepted only after five matching, valid, empty
+rounds; a new fault clears any pending reset. Its 50 ms pulse detects stale
+input after three intervals. The `/dev/interlock` resource manager reports
+mode/fault/epoch/timing statistics and accepts `reset`, `stats reset`, and
+`epoch a|b <n>` writes.
+`sup` starts both channels at epoch 1, respawns failed channels, and updates the
+voter's expected epoch. Channel fault hooks are compiled into the M3 channel
+targets: SIGUSR1 flips B's next green output; SIGUSR2 stalls A's next reply for
+100 ms.
+The voter, channels, and supervisor set their main threads to `SCHED_FIFO`
+priorities 55, 50, and 40.
+
+Build and deploy from WSL:
+
+```sh
+for target in ilk_a ilk_b ilk_vote sup votetest; do
+  bash scripts/build.sh "$target"
+  bash scripts/deploy.sh "build/$target"
+done
+```
+
+In the QNX guest, start the supervisor, then the voter:
+
+```sh
+nohup /data/home/qnxuser/tracklock/bin/sup \
+  </dev/null >/tmp/tracklock-sup.log 2>&1 &
+nohup sudo -n /data/home/qnxuser/tracklock/bin/ilk_vote \
+  </dev/null >/tmp/tracklock-vote.log 2>&1 &
+/data/home/qnxuser/tracklock/bin/votetest script
+cat /dev/interlock
+```
+
+The voter needs permission to attach `/dev/interlock`; the QNX image used for
+this project grants it through `sudo -n`. The device is assigned to `qnxuser`
+for operator access. Epoch-write authorization is currently within the trusted
+guest account rather than restricted to the supervisor PID.
+`votetest script` verifies NORMAL/green operation, MISMATCH, TIMEOUT_A,
+channel-down fault 9 or 3, and five-round reset recovery.
+When no bridge is feeding inputs, the voter intentionally enters SAFE with
+STALE_INPUT after 150 ms. QEMU TCG timing is noisy; the histogram is
+observational evidence, not a hard-real-time guarantee.
+
+See `docs/evidence/` for the saved M0-M3 test output. The original build
 contract is in `SPEC.md`.

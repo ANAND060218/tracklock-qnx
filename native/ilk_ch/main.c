@@ -1,4 +1,8 @@
+#define _QNX_SOURCE 1
+#define _POSIX_C_SOURCE 200809L
+
 #include "protocol.h"
+#include "realtime.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -7,6 +11,8 @@
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
 #include <sys/types.h>
+#include <signal.h>
+#include <time.h>
 
 #if defined(CHANNEL_A) == defined(CHANNEL_B)
 #error "Build with exactly one of CHANNEL_A or CHANNEL_B"
@@ -18,6 +24,49 @@
 #else
 #define CHANNEL_NAME "tracklock/ch_b"
 #define CHANNEL_LABEL "ilk_b"
+#endif
+
+#ifdef FAULT_HOOKS
+static volatile sig_atomic_t flip_next_reply;
+static volatile sig_atomic_t stall_next_reply;
+
+static void fault_signal(int signal_number)
+{
+#if defined(CHANNEL_B)
+    if (signal_number == SIGUSR1) {
+        flip_next_reply = 1;
+    }
+#endif
+#if defined(CHANNEL_A)
+    if (signal_number == SIGUSR2) {
+        stall_next_reply = 1;
+    }
+#endif
+}
+
+static int install_fault_hooks(void)
+{
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = fault_signal;
+    if (sigemptyset(&action.sa_mask) == -1) {
+        perror("sigemptyset");
+        return 0;
+    }
+#if defined(CHANNEL_B)
+    if (sigaction(SIGUSR1, &action, NULL) == -1) {
+        perror("sigaction SIGUSR1");
+        return 0;
+    }
+#endif
+#if defined(CHANNEL_A)
+    if (sigaction(SIGUSR2, &action, NULL) == -1) {
+        perror("sigaction SIGUSR2");
+        return 0;
+    }
+#endif
+    return 1;
+}
 #endif
 
 static int parse_epoch(const char *text, uint32_t *epoch)
@@ -76,6 +125,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s <positive-epoch>\n", argv[0]);
         return 2;
     }
+    if (!tracklock_set_fifo_priority(50)) {
+        return 1;
+    }
+#ifdef FAULT_HOOKS
+    if (!install_fault_hooks()) {
+        return 1;
+    }
+#endif
     attach = name_attach(NULL, CHANNEL_NAME, 0u);
     if (attach == NULL) {
         perror("name_attach");
@@ -115,6 +172,23 @@ int main(int argc, char **argv)
 
         memset(&reply, 0, sizeof(reply));
         calculate_reply(&request, channel_epoch, &reply);
+#ifdef FAULT_HOOKS
+#if defined(CHANNEL_A)
+        if (stall_next_reply != 0) {
+            struct timespec delay = {0, 100000000L};
+            stall_next_reply = 0;
+            while (nanosleep(&delay, &delay) == -1 && errno == EINTR) {
+            }
+        }
+#else
+        if (flip_next_reply != 0) {
+            flip_next_reply = 0;
+            reply.outputs.green ^= 1u;
+            reply.crc = crc32_ieee(
+                &reply, (uint32_t)offsetof(ilk_rep_t, crc));
+        }
+#endif
+#endif
         if (MsgReply(rcvid, 0L, &reply, sizeof(reply)) == -1) {
             perror("MsgReply");
         }

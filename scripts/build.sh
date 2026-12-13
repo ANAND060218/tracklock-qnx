@@ -24,19 +24,35 @@ case "$TARGET" in
         SOURCES=("$ROOT_DIR/native/ilk_ch/main.c"
                  "$ROOT_DIR/engine/engine.c"
                  "$ROOT_DIR/engine/crc32.c")
-        DEFINES=(-DCHANNEL_A)
+        DEFINES=(-DCHANNEL_A -DFAULT_HOOKS)
         ;;
     ilk_b)
         SOURCES=("$ROOT_DIR/native/ilk_ch/main.c"
                  "$ROOT_DIR/engine/engine_b.c"
                  "$ROOT_DIR/engine/crc32.c")
-        DEFINES=(-DCHANNEL_B)
+        DEFINES=(-DCHANNEL_B -DFAULT_HOOKS)
         ;;
     chtest)
         SOURCES=("$ROOT_DIR/tools/chtest.c" "$ROOT_DIR/engine/crc32.c")
         ;;
+    ilk_vote)
+        SOURCES=("$ROOT_DIR/native/ilk_vote/main.c"
+                 "$ROOT_DIR/native/ilk_vote/channels.c"
+                 "$ROOT_DIR/native/ilk_vote/core.c"
+                 "$ROOT_DIR/native/ilk_vote/resmgr.c"
+                 "$ROOT_DIR/engine/engine.c"
+                 "$ROOT_DIR/engine/crc32.c")
+        ;;
+    sup)
+        SOURCES=("$ROOT_DIR/native/sup/main.c")
+        ;;
+    votetest)
+        SOURCES=("$ROOT_DIR/tools/votetest.c"
+                 "$ROOT_DIR/tools/votetest_faults.c"
+                 "$ROOT_DIR/engine/crc32.c")
+        ;;
     *)
-        printf 'Unknown build target: %s (hello, ilk_a, ilk_b, chtest)\n' \
+        printf 'Unknown build target: %s (hello, ilk_a, ilk_b, chtest, ilk_vote, sup, votetest)\n' \
             "$TARGET" >&2
         exit 2
         ;;

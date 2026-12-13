@@ -1,0 +1,31 @@
+QNX guest: QNX 8.0.0 x86_64
+Runtime priorities: voter 55, channels 50, supervisor 40 (SCHED_FIFO)
+
+votetest script:
+scenario MISMATCH
+seq=23 mode=SAFE fault=1 green=0 point_cmd=1 locked=1
+scenario RESET_CANCELED_BY_NEW_FAULT
+seq=25 mode=SAFE fault=2 green=0 point_cmd=1 locked=1
+scenario TIMEOUT_A
+seq=60 mode=SAFE fault=2 green=0 point_cmd=1 locked=1
+scenario CHANNEL_DOWN_B
+seq=100 mode=SAFE fault=9 green=0 point_cmd=1 locked=1
+M3 PASS: mismatch, timeout, channel-down and reset recovery
+
+Supervisor respawn:
+child ilk_b exit status=9
+spawned ilk_b epoch=2
+ilk_b attached name=tracklock/ch_b epoch=2
+
+/dev/interlock after the script stopped sending inputs:
+mode=SAFE cycle=72 fault=6 faults=8 epoch_a=1 epoch_b=2 p50_us=256 p99_us=65536 max_us=101855
+
+The final SAFE/STALE_INPUT state is expected: the test does not provide bridge
+inputs after completion, and the 150 ms stale-input watchdog remains active.
+The timing histogram is observational evidence from QEMU TCG, not a hard
+real-time guarantee.
+
+During injected channel-down, the voter log also shows a nonfatal
+`dispatch_handler /dev/interlock: Invalid argument` beside the expected failed
+channel-send message. The device remains readable and the supervisor's epoch
+update succeeds; the dispatch warning's origin remains unverified.
