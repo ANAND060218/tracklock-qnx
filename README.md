@@ -5,6 +5,9 @@ current implementation scope is M0-M6: QEMU/SSH setup, a portable C engine and
 host proof, QNX message channels, voter and supervisor, bridge and operator
 view, fault scenarios and report, and project documentation.
 
+For a full walkthrough of the design, source tree, behavior, tests, and
+reproduction commands, see the [complete project guide](PROJECT_GUIDE.md).
+
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
 certified railway interlocking, and makes no SIL claim.
@@ -268,11 +271,10 @@ installed SDK are recorded in [docs/qnx-apis.md](docs/qnx-apis.md).
 
 ## Submission status, attribution, and limits
 
-M0-M6 implementation and documentation are complete. M7 is not complete:
-there is no public demo video or submitted Devpost entry yet, and the
-repository must still be made public by its owner. Do not describe this
-workspace as a finished hackathon submission until those owner-controlled
-steps are done.
+M0-M6 implementation and documentation are complete, and this repository is
+public. M7 is not complete: there is no public demo video or submitted
+Devpost entry yet. Do not describe this project as a finished hackathon
+submission until those owner-controlled steps are done.
 
 AI assistance was substantial. An AI assistant using Copilot SDK in VS Code
 assisted with implementation, debugging, test/scenario tooling, and
