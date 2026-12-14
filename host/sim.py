@@ -2,7 +2,9 @@
 """TrackLock real-time train simulator and local operator view server."""
 
 import argparse
+import collections
 import json
+import math
 import queue
 import random
 import socket
@@ -130,6 +132,255 @@ class BridgeClient:
             return None
 
 
+class AdvisoryMonitor:
+    """Host-side statistical anomaly & health monitor (advisory only, never in safety path)."""
+
+    def __init__(self, window=40):
+        self.rtt_history = collections.deque(maxlen=window)
+
+    def evaluate(self, connected, rtt_us, output, stats, ghosts, recent_faults):
+        if rtt_us is not None and connected:
+            self.rtt_history.append(rtt_us)
+        n = len(self.rtt_history)
+        mean_us = (sum(self.rtt_history) / n) if n else 0.0
+        var_us = (
+            sum((x - mean_us) ** 2 for x in self.rtt_history) / n
+            if n > 1 else 0.0
+        )
+        std_us = math.sqrt(var_us)
+        z_score = ((rtt_us - mean_us) / std_us) if (
+            rtt_us is not None and std_us >= 50.0) else 0.0
+
+        score = 100
+        reasons = []
+        if not connected:
+            score -= 60
+            reasons.append("QNX bridge disconnected")
+        if output.get("mode") == 2:
+            score -= 30
+            reasons.append("Voter latched SAFE ({})".format(
+                FAULT_NAMES.get(output.get("fault", 0), "FAULT")))
+        if ghosts:
+            score -= 15
+            reasons.append("Track circuit ghost on {}".format(
+                ",".join(ghosts)))
+        p99_us = stats.get("p99_us", 0) if isinstance(stats, dict) else 0
+        if isinstance(p99_us, int) and p99_us > 4096:
+            score -= 12
+            reasons.append("Elevated QNX p99 latency ({} µs)".format(p99_us))
+        if z_score >= 2.5:
+            score -= 10
+            reasons.append("Host-QNX jitter spike ({:.1f}σ)".format(z_score))
+        if recent_faults >= 2:
+            score -= min(15, recent_faults * 4)
+            reasons.append("{} recent fault transitions".format(recent_faults))
+
+        score = max(0, min(100, score))
+        status = "OPTIMAL" if score >= 85 else ("DEGRADED" if score >= 60 else "CRITICAL")
+
+        if not connected:
+            insight = "Bridge offline: start QNX sup or --demo. Interlocking defaults to all-red SAFE."
+        elif output.get("mode") == 2:
+            insight = "Fault latched SAFE ({}). Confirm sections clear, then issue Reset.".format(
+                FAULT_NAMES.get(output.get("fault", 0), "UNKNOWN"))
+        elif ghosts:
+            insight = "Sensor anomaly on {}: ghost occupancy holds route locked until cleared/reset.".format(
+                ",".join(ghosts))
+        elif z_score >= 2.5 or (isinstance(p99_us, int) and p99_us > 4096):
+            insight = "Latency drift detected (p99={} µs, z={:.1f}σ). Check CPU load; QNX safety voter stays deterministic.".format(
+                p99_us, z_score)
+        else:
+            insight = "Nominal operation: QNX dual-channel agreement & round-trips within baseline."
+
+        return {
+            "scope": "ADVISORY ONLY — NOT IN SAFETY PATH",
+            "health_score": score,
+            "status": status,
+            "rtt_us": round(rtt_us, 1) if rtt_us is not None else None,
+            "baseline_us": round(mean_us, 1),
+            "z_score": round(z_score, 2),
+            "anomaly": z_score >= 2.5 or bool(ghosts) or output.get("mode") == 2,
+            "reasons": reasons,
+            "insight": insight,
+        }
+
+
+class DemoBridge:
+    """In-process dual-channel & voter simulator for offline UI demo (--demo)."""
+
+    def __init__(self, seed=1):
+        self.random = random.Random(seed)
+        self.mode = 0  # 0=INIT, 1=NORMAL, 2=SAFE
+        self.fault = 10  # NOT_READY
+        self.locked = 0
+        self.green = 0
+        self.point_cmd = 1
+        self.t3_seen = {1: False, 2: False}
+        self.init_rounds = 0
+        self.reset_requested = False
+        self.reset_rounds = 0
+        self.cycle = 0
+        self.epoch_a = 1
+        self.epoch_b = 1
+        self.faults_total = 0
+        self.pending_fault = None
+        self.hist = [0] * 32
+        self.is_demo = True
+
+    def close(self):
+        return
+
+    def _record_hist(self):
+        # Simulate realistic QNX round-trip microsecond buckets (128-1024 us)
+        bucket = self.random.choices((7, 8, 9, 10), weights=(15, 50, 28, 7))[0]
+        self.hist[bucket] += 1
+
+    def _step_engine(self, occupancy, point_det, req):
+        locked = self.locked
+        point_cmd = self.point_cmd
+        green = 0
+
+        # Release used route after T3 observed occupied and all route sections clear
+        for route in (1, 2):
+            bit = ROUTE_LOCK[route]
+            mask = ROUTE_MASKS[route]
+            if locked & bit:
+                if occupancy & SECTION_BITS["T3"]:
+                    self.t3_seen[route] = True
+                if (occupancy & mask) == 0:
+                    if self.t3_seen[route]:
+                        locked &= ~bit
+                        self.t3_seen[route] = False
+                    elif not (req & bit) and not (self.green & bit):
+                        locked &= ~bit
+                        self.t3_seen[route] = False
+            else:
+                self.t3_seen[route] = False
+
+        # Lock requested route if no conflict and route sections clear
+        if locked == 0:
+            for route in (1, 2):
+                bit = ROUTE_LOCK[route]
+                mask = ROUTE_MASKS[route]
+                if (req & bit) and (occupancy & mask) == 0:
+                    locked = bit
+                    point_cmd = route  # 1=NORMAL, 2=REVERSE
+                    self.t3_seen[route] = False
+                    break
+
+        # Clear signal only if locked, point_det matches, and route clear
+        for route in (1, 2):
+            bit = ROUTE_LOCK[route]
+            mask = ROUTE_MASKS[route]
+            if (locked & bit) and (req & bit) and point_det == route and (occupancy & mask) == 0:
+                green |= ROUTE_GREEN[route]
+
+        self.locked = locked
+        self.point_cmd = point_cmd
+        self.green = green
+
+    def request(self, line):
+        if line == "CMD stats":
+            total = sum(self.hist) or 1
+            p50_us, p99_us, max_us = 256, 1024, 1536
+            acc = 0
+            for idx, count in enumerate(self.hist):
+                acc += count
+                if acc >= total * 0.50 and p50_us == 256:
+                    p50_us = 1 << idx
+                if acc >= total * 0.99:
+                    p99_us = 1 << idx
+                    break
+            for idx in range(31, -1, -1):
+                if self.hist[idx] > 0:
+                    max_us = 1 << idx
+                    break
+            return (
+                "ACK mode={} cycle={} epoch_a={} epoch_b={} faults={} "
+                "p50_us={} p99_us={} max_us={} hist={}"
+            ).format(
+                MODE_NAMES[self.mode], self.cycle, self.epoch_a,
+                self.epoch_b, self.faults_total, p50_us, p99_us, max_us,
+                ",".join(str(x) for x in self.hist),
+            )
+        if line == "CMD stats reset":
+            self.hist = [0] * 32
+            return "ACK stats reset requested"
+        if line == "CMD reset":
+            self.reset_requested = True
+            self.reset_rounds = 0
+            return "ACK reset requested"
+        if line == "CMD stall a 100":
+            self.pending_fault = 2  # TIMEOUT_A
+            return "ACK stall a 100"
+        if line == "CMD flip b 3":
+            self.pending_fault = 1  # MISMATCH
+            return "ACK flip b 3"
+        if line == "CMD kill b":
+            self.pending_fault = 9  # CHANNEL_DOWN_B
+            self.epoch_b += 1
+            return "ACK kill b"
+        if not line.startswith("IN "):
+            return "ERR unknown command"
+
+        self.cycle += 1
+        self._record_hist()
+        parts = line.split()
+        if len(parts) != 6:
+            self.mode = 2
+            self.fault = 7  # MALFORMED_INPUT
+            self.faults_total += 1
+            self.green = 0
+            self.reset_requested = False
+            self.reset_rounds = 0
+            return "OUT 0 2 0 {} {} 7".format(self.point_cmd, self.locked)
+        try:
+            seq, occ, pt_det, req, _ = (int(x, 10) for x in parts[1:])
+        except ValueError:
+            self.mode = 2
+            self.fault = 7
+            self.faults_total += 1
+            self.green = 0
+            return "OUT 0 2 0 {} {} 7".format(self.point_cmd, self.locked)
+
+        if self.pending_fault is not None:
+            self.mode = 2
+            self.fault = self.pending_fault
+            self.pending_fault = None
+            self.faults_total += 1
+            self.green = 0
+            self.reset_requested = False
+            self.reset_rounds = 0
+            return "OUT {} 2 0 {} {} {}".format(
+                seq, self.point_cmd, self.locked, self.fault)
+
+        if self.mode == 0:
+            self.init_rounds += 1
+            if self.init_rounds >= 3:
+                self.mode = 1
+                self.fault = 0
+        elif self.mode == 2:
+            self.green = 0
+            if self.reset_requested and occ == 0:
+                self.reset_rounds += 1
+                if self.reset_rounds >= 5:
+                    self.mode = 1
+                    self.fault = 0
+                    self.locked = 0
+                    self.t3_seen = {1: False, 2: False}
+                    self.reset_requested = False
+                    self.reset_rounds = 0
+            else:
+                self.reset_rounds = 0
+
+        if self.mode == 1:
+            self._step_engine(occ, pt_det, req)
+
+        return "OUT {} {} {} {} {} {}".format(
+            seq, self.mode, self.green, self.point_cmd,
+            self.locked, self.fault)
+
+
 class Simulation:
     def __init__(self, bridge, events=None, duration=0.0, fault_hooks=False,
                  dispatcher=False, seed=1, auto_reset=False,
@@ -180,8 +431,25 @@ class Simulation:
         self.reset_queued = False
         self.last_fuzz_request = 0.0
         self.next_fuzz_at = 0.0
+        self.logs = collections.deque(maxlen=60)
+        self.last_in_frame = ""
+        self.last_out_frame = ""
+        self.last_log_snapshot = None
+        self.last_heartbeat_at = -1.0
+        self.auto_traffic = False
+        self.auto_traffic_next_route = 1
+        self.advisory = AdvisoryMonitor()
+        self.last_rtt_us = None
         self.state_lock = threading.Lock()
         self.public_state = self._make_public_state()
+
+    def _log(self, source, level, message):
+        self.logs.append({
+            "t": round(self.elapsed, 2),
+            "source": source,
+            "level": level,
+            "message": message,
+        })
 
     def occupancy(self):
         occupied = 0
@@ -276,10 +544,39 @@ class Simulation:
                 break
             if command.startswith("CMD "):
                 command = command[4:]
+            if command.startswith("ghost "):
+                parts = command.split()
+                if len(parts) == 3 and parts[1].upper() in SECTION_BITS:
+                    try:
+                        dur = float(parts[2])
+                    except ValueError:
+                        dur = 6.0
+                    sec = parts[1].upper()
+                    self.ghosts[sec] = self.elapsed + max(1.0, min(30.0, dur))
+                    self.last_command = "ACK ghost {} for {:.0f}s".format(sec, dur)
+                    self._log("SIM", "warn", "Ghost occupancy injected on {} for {:.0f}s".format(sec, dur))
+                    continue
+            if command in ("auto on", "auto off"):
+                self.auto_traffic = (command == "auto on")
+                self.last_command = "ACK auto_traffic={}".format(
+                    "ON" if self.auto_traffic else "OFF")
+                self._log("OP", "info", "Auto-Traffic {}".format(
+                    "enabled" if self.auto_traffic else "disabled"))
+                continue
+            if command in ("cancel r1", "cancel r2"):
+                route = 1 if command == "cancel r1" else 2
+                self.requested[route] = False
+                self.last_command = "ACK R{} cancelled".format(route)
+                self._log("OP", "info", "Cancelled route request R{}".format(route))
+                continue
             route = route_commands.get(command)
             if route is not None:
+                if self.trains[route]["done"]:
+                    self.trains[route] = {
+                        "section": None, "travel": 0.0, "done": False}
                 self.requested[route] = True
                 self.last_command = "ACK R{} requested".format(route)
+                self._log("OP", "info", "Requested route R{}".format(route))
                 continue
             wire_command = command_map.get(command)
             if wire_command is None:
@@ -287,6 +584,8 @@ class Simulation:
                 continue
             response = self.bridge.request(wire_command)
             self.last_command = response or "ERR bridge unavailable"
+            self._log("QNX", "warn" if command in ("stall a 100", "flip b 3", "kill b") else "info",
+                      "{} -> {}".format(wire_command, self.last_command))
             if command == "reset" and self.last_command.startswith("ERR "):
                 self.reset_queued = False
             if (command == "reset" and
@@ -322,7 +621,11 @@ class Simulation:
                        self.ghosts[section] > self.elapsed
                        for section in ROUTE_SECTIONS[route]):
                     return
-                train["section"] = ROUTE_SECTIONS[route][0]
+                train["travel"] += delta
+                if train["travel"] >= 1.2:
+                    train["section"] = ROUTE_SECTIONS[route][0]
+                    train["travel"] = 0.0
+            else:
                 train["travel"] = 0.0
             return
         train["travel"] += delta
@@ -355,14 +658,34 @@ class Simulation:
     def _make_public_state(self):
         return {
             "elapsed": 0.0, "connected": False, "occupancy": [],
-            "point_cmd": 1, "point_det": 1, "mode": "SAFE",
-            "fault": 10, "fault_name": "NOT_READY", "green": [],
-            "locked": [], "trains": [], "stats": {},
-            "last_command": "", "violations": [],
-            "fault_hooks": self.fault_hooks,
+            "point_cmd": 1, "point_det": 1, "point_progress": 1.0,
+            "mode": "SAFE", "fault": 10, "fault_name": "NOT_READY",
+            "green": [], "locked": [], "requested": [], "ghosts": [],
+            "trains": [], "stats": {}, "last_command": "",
+            "violations": [], "fault_hooks": self.fault_hooks,
+            "in_frame": "", "out_frame": "", "recent_logs": [],
+            "is_demo": bool(getattr(self.bridge, "is_demo", False)),
+            "auto_traffic": self.auto_traffic,
+            "advisory": self.advisory.evaluate(
+                False, None, SAFE_OUTPUT, {}, [], 0),
+            "safety_rules": {
+                "O1": True, "O2": True, "O3": True, "O4": True, "O5": True,
+            },
         }
 
     def _publish(self, output, occupancy):
+        active_ghosts = sorted(
+            section for section, expires in self.ghosts.items()
+            if expires > self.elapsed)
+        failures = observer_violations(
+            output, occupancy, self.previous_real_output, self.trains)
+        rule_ok = {
+            "O1": not any(f.startswith("O1") for f in failures),
+            "O2": not any(f.startswith("O2") for f in failures),
+            "O3": not any(f.startswith("O3") for f in failures),
+            "O4": not any(f.startswith("O4") for f in failures),
+            "O5": not any(f.startswith("O5") for f in failures),
+        }
         with self.state_lock:
             self.public_state = {
                 "elapsed": round(self.elapsed, 2),
@@ -371,6 +694,9 @@ class Simulation:
                               if occupancy & SECTION_BITS[name]],
                 "point_cmd": output["point_cmd"],
                 "point_det": self.point_det if self.point_remaining == 0 else 0,
+                "point_progress": round(
+                    1.0 - (self.point_remaining / 2.0), 3)
+                    if self.point_remaining > 0 else 1.0,
                 "mode": MODE_NAMES[output["mode"]],
                 "fault": output["fault"],
                 "fault_name": FAULT_NAMES[output["fault"]],
@@ -380,9 +706,13 @@ class Simulation:
                           if output["green"] & bit],
                 "locked": [f"R{route}" for route, bit in ROUTE_LOCK.items()
                            if output["locked"] & bit],
+                "requested": [f"R{route}" for route, req in
+                              self.requested.items() if req],
+                "ghosts": active_ghosts,
                 "trains": [
                     {"route": route,
                      "section": train["section"],
+                     "progress": round(min(1.0, train["travel"] / 2.0), 3),
                      "done": train["done"],
                      "waiting": self.requested[route] and
                                 train["section"] is None}
@@ -392,6 +722,17 @@ class Simulation:
                 "last_command": self.last_command,
                 "violations": self.violations[-10:],
                 "fault_hooks": self.fault_hooks,
+                "in_frame": self.last_in_frame,
+                "out_frame": self.last_out_frame,
+                "recent_logs": list(self.logs)[-30:],
+                "is_demo": bool(getattr(self.bridge, "is_demo", False)),
+                "auto_traffic": self.auto_traffic,
+                "advisory": self.advisory.evaluate(
+                    self.connected, self.last_rtt_us, output,
+                    self.last_stats, active_ghosts,
+                    sum(1 for f in self.fault_events
+                        if self.elapsed - f["t"] <= 60.0)),
+                "safety_rules": rule_ok,
             }
 
     def snapshot(self):
@@ -420,6 +761,20 @@ class Simulation:
                 now = time.monotonic()
                 self.elapsed = now - started
                 self._apply_events()
+                if (self.auto_traffic and
+                        self.latest_output["mode"] == 1 and
+                        self.occupancy() == 0 and
+                        self.latest_output["locked"] == 0 and
+                        not any(self.requested.values()) and
+                        not self.ghosts):
+                    route = self.auto_traffic_next_route
+                    if self.trains[route]["done"]:
+                        self.trains[route] = {
+                            "section": None, "travel": 0.0, "done": False}
+                    self.requested[route] = True
+                    self.auto_traffic_next_route = 2 if route == 1 else 1
+                    self._log("AUTO", "info",
+                              "Auto-Traffic dispatched route R{}".format(route))
                 if self.dispatcher and self.elapsed >= self.next_fuzz_at:
                     clear_to_dispatch = (
                         self.latest_output["mode"] == 1 and
@@ -455,7 +810,12 @@ class Simulation:
                 self._run_commands()
                 occupancy = self.occupancy()
                 input_line, expected_sequence = self._input_line(occupancy)
+                self.last_in_frame = input_line
+                t_req = time.monotonic()
                 response = self.bridge.request(input_line)
+                self.last_rtt_us = (time.monotonic() - t_req) * 1_000_000.0
+                if response:
+                    self.last_out_frame = response
                 output = parse_output(response, expected_sequence)
                 now = time.monotonic()
                 self.connected = output is not None
@@ -468,6 +828,28 @@ class Simulation:
                         self.violations.extend(
                             "{} at {:.2f}s".format(failure, self.elapsed)
                             for failure in failures)
+                        for failure in failures:
+                            self._log("OBS", "error", "VIOLATION: " + failure)
+                    state_sig = (
+                        output["mode"], output["green"],
+                        output["point_cmd"], output["locked"],
+                        output["fault"], occupancy,
+                    )
+                    if state_sig != self.last_log_snapshot:
+                        self._log(
+                            "VOTER",
+                            "error" if output["mode"] == 2 else "ok",
+                            "mode={} green={} lock={} pt={} fault={} | {}".format(
+                                MODE_NAMES[output["mode"]], output["green"],
+                                output["locked"], output["point_cmd"],
+                                FAULT_NAMES[output["fault"]], response,
+                            ),
+                        )
+                        self.last_log_snapshot = state_sig
+                        self.last_heartbeat_at = self.elapsed
+                    elif self.elapsed - self.last_heartbeat_at >= 2.0:
+                        self._log("BRIDGE", "info", "{} -> {}".format(input_line, response))
+                        self.last_heartbeat_at = self.elapsed
                     self.previous_real_output = output
                     self.latest_output = output
                 elif now - self.last_output_time >= 0.15:
@@ -676,6 +1058,11 @@ def start_web_server(simulation, host, port):
                         .read_bytes())
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+            elif self.path == "/favicon.ico":
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             else:
                 self.send_error(404)
                 return
@@ -695,11 +1082,12 @@ def start_web_server(simulation, host, port):
                 command = payload.get("command")
                 allowed = {
                     "reset", "stats", "request r1", "request r2",
-                    "stall a 100", "flip b 3",
+                    "cancel r1", "cancel r2", "auto on", "auto off",
+                    "stall a 100", "flip b 3", "ghost j 6",
                 }
                 if command not in allowed:
                     raise ValueError("unsupported command")
-                if (command in {"stall a 100", "flip b 3"} and
+                if (command in {"stall a 100", "flip b 3", "ghost j 6"} and
                         not simulation.fault_hooks):
                     raise ValueError("fault hooks are disabled")
             except (ValueError, json.JSONDecodeError) as error:
@@ -745,12 +1133,15 @@ def main():
                         help="inject seeded faults every 60 seconds")
     parser.add_argument("--dispatcher", choices=("fuzz",))
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--demo", action="store_true",
+                        help="run local in-process A/B+voter demo without QNX")
     arguments = parser.parse_args()
 
     if arguments.reset_before_script and not arguments.script:
         parser.error("--reset-before-script requires --script")
     scenario = load_scenario(arguments.script) if arguments.script else None
-    bridge = BridgeClient(arguments.host, arguments.port)
+    bridge = (DemoBridge(seed=arguments.seed) if arguments.demo
+              else BridgeClient(arguments.host, arguments.port))
     if arguments.reset_before_script:
         reset_bridge(bridge)
     if arguments.reset_stats:

@@ -4,6 +4,7 @@
 #include "core.h"
 #include "protocol.h"
 #include "realtime.h"
+#include "tracklock_log.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -51,6 +52,8 @@ int main(int argc, char **argv)
     int stale_reported = 0;
     int resmgr_started = 0;
     int result = 1;
+    uint32_t prev_mode = VOTE_INIT;
+    uint32_t prev_fault = 0u;
 
     if ((argc != 1 && argc != 3) ||
         (argc == 3 &&
@@ -111,6 +114,10 @@ int main(int argc, char **argv)
     printf("ilk_vote attached name=%s device=/dev/interlock\n",
            ILK_VOTER_NAME);
     fflush(stdout);
+    tracklock_slog_init("tracklock_vote");
+    tracklock_slog(SLOG2_INFO,
+                   "ilk_vote started epoch_a=%u epoch_b=%u",
+                   expected_epoch[0], expected_epoch[1]);
 
     for (;;) {
         union {
@@ -137,6 +144,8 @@ int main(int argc, char **argv)
                     cycles_per_second * 3u / 20u) {
                 voter_core_stale(&voter);
                 stale_reported = 1;
+                tracklock_slog(SLOG2_WARNING,
+                               "stale input watchdog triggered -> SAFE");
             }
             continue;
         }
@@ -149,6 +158,8 @@ int main(int argc, char **argv)
                 perror("MsgError voter");
             }
             voter_core_malformed(&voter);
+            tracklock_slog(SLOG2_WARNING,
+                           "malformed input frame -> SAFE");
             continue;
         }
         received_input = 1;
@@ -160,6 +171,15 @@ int main(int argc, char **argv)
             if (!voter_core_process(&voter, &message.input, &output)) {
                 (void)MsgError(rcvid, EIO);
                 continue;
+            }
+            if (output.mode != prev_mode || output.fault != prev_fault) {
+                tracklock_slog(
+                    output.mode == VOTE_SAFE ? SLOG2_ERROR : SLOG2_INFO,
+                    "mode=%u fault=%u seq=%u green=%u locked=%u pt=%u",
+                    output.mode, output.fault, output.seq,
+                    output.green, output.locked, output.point_cmd);
+                prev_mode = output.mode;
+                prev_fault = output.fault;
             }
             if (MsgReply(rcvid, 0L, &output, sizeof(output)) == -1) {
                 perror("MsgReply voter");

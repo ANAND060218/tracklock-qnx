@@ -69,6 +69,32 @@ def write_histogram_csv(path, values):
             writer.writerow((index, minimum, maximum, count))
 
 
+def scenario_verdict(scenario, result):
+    """Return a concise scenario-specific pass/fail summary."""
+    violations = len(result.get("violations", []))
+    if violations:
+        return "FAIL ({} observer violations)".format(violations)
+    if scenario == "F4":
+        checks = result.get("event_checks", [])
+        ghost_ok = bool(checks) and all(
+            c.get("passed") and c.get("hold_passed") and c.get("reset_seen")
+            for c in checks)
+        if ghost_ok:
+            return "PASS (ghost forced S1 red; R1 held locked until reset; partial run expected)"
+        return "FAIL (ghost hold check did not pass)"
+    if scenario == "F7":
+        inj = len(result.get("injections", []))
+        faults = len(result.get("fault_events", []))
+        return "PASS ({} scheduled injections, {} SAFE entries, 0 violations)".format(
+            inj, faults)
+    if scenario == "F6":
+        max_us = result.get("stats", {}).get("max_us", "n/a")
+        return "PASS (4-vCPU load soak; max={} us; QEMU TCG)".format(max_us)
+    if result.get("completed"):
+        return "PASS (completed, 0 violations)"
+    return "PASS (0 violations)"
+
+
 def render_report(results, explorer_text, mutant_text):
     rows = []
     for scenario in SCENARIOS:
@@ -77,14 +103,15 @@ def render_report(results, explorer_text, mutant_text):
         rows.append(
             "<tr><th scope=\"row\">{}</th><td>{:.2f}s</td>"
             "<td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
-            "<td>{}/{}/{}</td></tr>".format(
+            "<td>{}/{}/{}</td><td>{}</td></tr>".format(
                 html.escape(scenario), result.get("elapsed", 0.0),
                 html.escape(",".join(result.get("observed_modes", []))),
                 len(result.get("fault_events", [])),
                 len(result.get("violations", [])),
-                "yes" if result.get("completed") else "no",
+                "yes" if result.get("completed") else "no (partial)",
                 stats.get("p50_us", "n/a"), stats.get("p99_us", "n/a"),
-                stats.get("max_us", "n/a")))
+                stats.get("max_us", "n/a"),
+                html.escape(scenario_verdict(scenario, result))))
     values = histogram_values(results["F6"].get("stats", {}))
     explorer_text = html.escape(explorer_text.strip())
     mutant_text = html.escape(mutant_text.strip())
@@ -110,7 +137,7 @@ real-time guarantees or safety certification.</p>
 <h2>Scenarios</h2>
 <table><thead><tr><th>ID</th><th>Elapsed</th><th>Observed modes</th>
 <th>Fault events</th><th>Observer violations</th><th>Completed</th>
-<th>p50 / p99 / max (us)</th></tr></thead><tbody>{}</tbody></table>
+<th>p50 / p99 / max (us)</th><th>Scenario-specific verdict</th></tr></thead><tbody>{}</tbody></table>
 <h2>F6 round-time histogram</h2>
 <p>Counts are the voter’s 32 log2 microsecond buckets. The matching raw counts
 are in <code>F6-hist.csv</code>.</p>

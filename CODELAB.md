@@ -4,14 +4,11 @@ summary: Reproduce TrackLock, a small railway-junction interlocking demonstratio
 categories: Automotive & Mobility, QNX
 tags: intermediate
 platforms: QNX SDP 8.0, QEMU x86_64, WSL2 Ubuntu 24.04
-published: 2026-12-13
+published: 2026-12-14
 featured: false
-status: draft
+status: published
 authors: TrackLock project contributors
-feedback_link: https://github.com/qnx/codelabs/issues
-
-<!-- Draft only: set published to the actual first-publication date before
-     upstream publication. Keep status as draft until then. -->
+feedback_link: https://github.com/ANAND060218/tracklock-qnx/issues
 
 # Build a Fail-Safe 2-out-of-2 Controller on QNX 8.0
 
@@ -157,10 +154,20 @@ second WSL terminal:
 python3 host/sim.py --fault-hooks
 ```
 
-Open `http://localhost:8080`. The view shows T1, T2, J and T3, signals, point
-command, route locks, mode, last fault, and round-time statistics. The train
-simulation continues until you stop the process with Ctrl+C. The fault buttons
-are demo hooks, not an interface for real equipment.
+Open `http://localhost:8080`. The 3D Digital Twin view shows T1, T2, J and T3,
+3-aspect signals (S1/S2), animated point P, multi-car trains, Auto-Traffic mode,
+the QNX dual-channel pipeline, live wire frames, the host-side Advisory AI
+health monitor (strictly outside the safety path), and round-time statistics.
+To stream QNX kernel `slog2` events from the voter and supervisor in another
+terminal:
+
+```sh
+ssh -p 2222 -i "$QNX_SSH_KEY" -o IdentitiesOnly=yes qnxuser@localhost "sudo -n slog2info -w | grep tracklock"
+```
+
+The train simulation continues until you stop the process with Ctrl+C. The fault
+buttons are demo hooks, not an interface for real equipment. (To preview the
+3D UI without a QNX guest, pass `--demo --fault-hooks`.)
 
 Common mistake: a stopped QNX bridge is shown as disconnected/all-red. Start
 or recover the guest processes before interpreting the live view.

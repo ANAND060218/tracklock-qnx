@@ -43,9 +43,11 @@ case "$TARGET" in
                  "$ROOT_DIR/native/ilk_vote/resmgr.c"
                  "$ROOT_DIR/engine/engine.c"
                  "$ROOT_DIR/engine/crc32.c")
+        LIBS=(-lslog2)
         ;;
     sup)
         SOURCES=("$ROOT_DIR/native/sup/main.c")
+        LIBS=(-lslog2)
         ;;
     ilk_io)
         SOURCES=("$ROOT_DIR/native/ilk_io/main.c"

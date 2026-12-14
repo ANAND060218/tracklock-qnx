@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "realtime.h"
+#include "tracklock_log.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -160,6 +161,8 @@ int main(int argc, char **argv)
     if (!tracklock_set_fifo_priority(40)) {
         return 1;
     }
+    tracklock_slog_init("tracklock_sup");
+    tracklock_slog(SLOG2_INFO, "sup started");
     recovery_log = fopen("/tmp/tracklock-recovery.log", "w");
     if (recovery_log == NULL) {
         perror("open recovery timing log");
@@ -239,6 +242,9 @@ int main(int argc, char **argv)
                 fprintf(stderr, "%s epoch overflow\n", child->name);
                 return 1;
             }
+            tracklock_slog(SLOG2_WARNING,
+                           "respawning child=%s status=%d new_epoch=%u",
+                           child->name, status, child->epoch);
         }
         if (!spawn_child(child, children[1].epoch, children[2].epoch)) {
             child->pid = -1;

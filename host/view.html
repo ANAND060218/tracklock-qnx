@@ -3,218 +3,1247 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TrackLock Junction</title>
+  <title>TrackLock 3D · QNX 8.0 Railway Interlocking Console</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --page: #f3f5f8;
-      --panel: #ffffff;
-      --ink: #18212f;
-      --muted: #64748b;
-      --rail: #536273;
-      --track: #d7dee7;
-      --green: #159447;
-      --red: #c93838;
-      --accent: #1368ce;
-      --warning: #c98112;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --page: #111821;
-        --panel: #1d2733;
-        --ink: #e7edf5;
-        --muted: #a4b0bf;
-        --rail: #9aa8b8;
-        --track: #344252;
-        --green: #43d477;
-        --red: #ff6868;
-        --accent: #70aaff;
-        --warning: #efb94e;
-      }
+      --bg: #0b1017;
+      --bg-elev: #121a25;
+      --panel: #16202e;
+      --panel-border: #243347;
+      --ink: #e8eef6;
+      --muted: #8da0b8;
+      --accent: #3b82f6;
+      --cyan: #22d3ee;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: var(--page);
+      background: radial-gradient(circle at 20% 0%, #152236 0%, var(--bg) 60%);
       color: var(--ink);
-      font: 15px/1.45 system-ui, sans-serif;
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
-    main { max-width: 1080px; margin: 0 auto; padding: 24px; }
-    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    h1 { margin: 0 0 4px; font-size: 1.7rem; }
-    .subtitle, .muted { color: var(--muted); }
-    .guidance { margin-top: 6px; color: var(--muted); }
-    .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 16px; margin-top: 20px; }
-    .panel { background: var(--panel); border-radius: 12px; padding: 16px; box-shadow: 0 4px 18px #0001; }
-    .junction { width: 100%; min-height: 330px; }
-    .rail { fill: none; stroke: var(--rail); stroke-width: 9; stroke-linecap: round; }
-    .section { fill: var(--track); stroke: var(--rail); stroke-width: 1.5; opacity: .75; }
-    .section.occupied { fill: var(--warning); opacity: .95; }
-    .label { fill: var(--muted); font: 14px system-ui, sans-serif; }
-    .signal { stroke: var(--ink); stroke-width: 2; fill: var(--red); }
-    .signal.green { fill: var(--green); }
-    .train { fill: var(--accent); stroke: var(--panel); stroke-width: 3; }
-    .status { font-size: 1.35rem; font-weight: 750; }
-    .safe { color: var(--red); }
-    .normal { color: var(--green); }
-    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-    .metric { padding: 10px; border-radius: 8px; background: var(--page); }
-    .metric strong { display: block; font-size: 1.1rem; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-    button { border: 0; border-radius: 8px; padding: 9px 13px; background: var(--accent); color: white; font: inherit; cursor: pointer; }
-    button.secondary { background: var(--rail); }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    ul { padding-left: 20px; margin-bottom: 0; }
-    #message { min-height: 1.4em; color: var(--muted); }
-    @media (max-width: 760px) {
-      main { padding: 14px; }
-      .grid { grid-template-columns: 1fr; }
-      header { display: block; }
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 0.95fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .panel-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    /* 3D Viewport */
+    .viewport-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0a1018;
+      border: 1px solid #1f2d3f;
+    }
+    #scene3d {
+      display: block;
+      width: 100%;
+      height: 430px;
+      cursor: grab;
+    }
+    #scene3d:active { cursor: grabbing; }
+    .cam-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cam-btn {
+      background: var(--bg-elev);
+      color: var(--muted);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .cam-btn.active, .cam-btn:hover {
+      color: var(--ink);
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.16);
+    }
+    .hud-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .hud-strip strong { color: var(--ink); }
+
+    /* Control & Status Sidebar */
+    .mode-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg-elev);
+      border: 1px solid var(--panel-border);
+    }
+    .mode-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .mode-value.NORMAL { color: var(--green); }
+    .mode-value.SAFE { color: var(--red); }
+    .mode-value.INIT { color: var(--amber); }
+    .guidance {
+      margin: 10px 0 12px;
+      padding: 8px 10px;
+      border-left: 3px solid var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+      border-radius: 0 6px 6px 0;
+      color: #cbd5e1;
+      font-size: 0.86rem;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .metric {
+      background: var(--bg-elev);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric span {
+      display: block;
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+    .metric strong {
+      font-size: 0.98rem;
+      font-family: var(--mono);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button.cmd {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button.cmd:hover { filter: brightness(1.1); }
+    button.cmd:active { transform: translateY(1px); }
+    button.cmd.secondary {
+      background: var(--bg-elev);
+      border-color: var(--panel-border);
+      color: var(--ink);
+    }
+    button.cmd.danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    button.cmd.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+    #message {
+      margin: 8px 0 0;
+      min-height: 1.3em;
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      color: var(--cyan);
+    }
+    .train-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .train-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+    }
+    .train-card .t-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    /* QNX Pipeline */
+    .pipeline {
+      display: grid;
+      grid-template-columns: 1fr auto 1.2fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .node {
+      background: var(--bg-elev);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      font-size: 0.78rem;
+    }
+    .node.active { border-color: rgba(34, 197, 94, 0.55); }
+    .node.fault { border-color: rgba(239, 68, 68, 0.7); background: rgba(239, 68, 68, 0.08); }
+    .node strong { display: block; font-size: 0.82rem; }
+    .node small { color: var(--muted); font-family: var(--mono); font-size: 0.72rem; }
+    .arrow { color: var(--cyan); font-weight: 700; font-size: 1rem; text-align: center; }
+    .channels-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .wire-box {
+      margin-top: 10px;
+      background: #0a0f16;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: #93c5fd;
+    }
+    .wire-box span { color: var(--muted); }
+
+    /* Logs */
+    .log-stream {
+      background: #0a0f16;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      height: 225px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+    }
+    .log-row { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+    .log-t { color: var(--muted); min-width: 48px; }
+    .log-src { min-width: 52px; font-weight: 700; color: var(--cyan); }
+    .log-msg.ok { color: #86efac; }
+    .log-msg.warn { color: #fcd34d; }
+    .log-msg.error { color: #fca5a5; }
+    .log-msg.info { color: #cbd5e1; }
+
+    /* Safety Rules & Histogram */
+    .rules-list {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .rule-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-elev);
+      border: 1px solid var(--panel-border);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+    }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge.pass { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .badge.fail { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    #hist-canvas {
+      width: 100%;
+      height: 88px;
+      display: block;
+      background: #0a0f16;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+    }
+
+    @media (max-width: 1060px) {
+      .main-grid, .bottom-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-<main>
+<div class="shell">
   <header>
-    <div>
-      <h1>TrackLock Junction</h1>
-      <div class="subtitle">QNX 8.0 · two-channel interlocking demonstration</div>
+    <div class="brand">
+      <h1>
+        TrackLock 3D
+        <span class="pill" id="env-pill"><span class="dot" id="conn-dot"></span><span id="connection">Connecting…</span></span>
+      </h1>
+      <div class="sub">QNX 8.0 Dual-Channel Fail-Safe Railway Interlocking · Real-Time 3D Digital Twin &amp; Voter Telemetry</div>
     </div>
-    <div id="connection" class="muted">Connecting to QNX bridge…</div>
+    <div class="header-right">
+      <span class="pill">Seq <strong id="seq-num" style="font-family:var(--mono)">0</strong></span>
+      <span class="pill">Uptime <strong id="runtime" style="font-family:var(--mono)">0.0s</strong></span>
+    </div>
   </header>
-  <div class="grid">
+
+  <div class="main-grid">
     <section class="panel">
-      <svg class="junction" viewBox="0 0 720 360" role="img" aria-label="TrackLock junction">
-        <path class="rail" d="M55 115 H295 Q345 115 385 175 L500 260 H665"></path>
-        <path class="rail" d="M55 245 H295 Q345 245 385 185 L500 115 H665"></path>
-        <rect id="section-T1" class="section" x="85" y="91" width="145" height="48" rx="8"></rect>
-        <rect id="section-T2" class="section" x="85" y="221" width="145" height="48" rx="8"></rect>
-        <rect id="section-J" class="section" x="315" y="151" width="86" height="86" rx="10"></rect>
-        <rect id="section-T3" class="section" x="515" y="151" width="140" height="86" rx="10"></rect>
-        <text class="label" x="140" y="82">T1</text>
-        <text class="label" x="140" y="292">T2</text>
-        <text class="label" x="347" y="142">J</text>
-        <text class="label" x="570" y="250">T3</text>
-        <circle id="signal-R1" class="signal" cx="265" cy="93" r="13"></circle>
-        <circle id="signal-R2" class="signal" cx="265" cy="267" r="13"></circle>
-        <text class="label" x="245" y="66">S1</text>
-        <text class="label" x="245" y="304">S2</text>
-        <circle id="train-1" class="train" cx="70" cy="115" r="11"></circle>
-        <circle id="train-2" class="train" cx="70" cy="245" r="11"></circle>
-        <text class="label" x="500" y="85">Point: <tspan id="point">NORMAL</tspan></text>
-      </svg>
-      <div class="muted" id="occupancy">Occupied sections: none</div>
-    </section>
-    <aside class="panel">
-      <div id="mode" class="status safe">SAFE</div>
-      <div id="fault" class="muted">Fault: NOT_READY</div>
-      <div id="guidance" class="guidance">Waiting for the voter and both channels to become ready.</div>
-      <div id="runtime" class="muted">Simulator uptime: 0.0 s</div>
-      <div class="metrics">
-        <div class="metric">Point command<strong id="point-command">NORMAL</strong></div>
-        <div class="metric">Locked routes<strong id="locks">None</strong></div>
-        <div class="metric">P50 round<strong id="p50">—</strong></div>
-        <div class="metric">P99 round<strong id="p99">—</strong></div>
-        <div class="metric">Max round<strong id="max">—</strong></div>
-        <div class="metric">Observer alerts<strong id="alerts">0</strong></div>
+      <div class="panel-head">
+        <span class="panel-title">3D Junction Digital Twin (Drag to Orbit · Scroll to Zoom)</span>
+        <div class="cam-bar">
+          <button class="cam-btn active" data-cam="iso">3D Isometric</button>
+          <button class="cam-btn" data-cam="tower">Tower View</button>
+          <button class="cam-btn" data-cam="top">Top Schematic</button>
+        </div>
       </div>
-      <div id="controls" class="controls">
-        <button data-command="request r1">Request R1</button>
-        <button data-command="request r2">Request R2</button>
-        <button data-command="reset">Request reset</button>
-        <button class="secondary" data-command="stats">Refresh stats</button>
-        <button class="fault-control secondary" data-command="stall a 100">Stall A</button>
-        <button class="fault-control secondary" data-command="flip b 3">Flip B</button>
+      <div class="viewport-wrap">
+        <canvas id="scene3d"></canvas>
+      </div>
+      <div class="hud-strip">
+        <div>Occupied: <strong id="occupancy">none</strong></div>
+        <div>Point P: <strong id="point">NORMAL</strong></div>
+        <div>Active Ghosts: <strong id="ghosts">none</strong></div>
+        <div>Requested: <strong id="requested">none</strong></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Interlocking Control &amp; Voter State</span>
+        <span style="font-family:var(--mono);font-size:0.78rem;color:var(--muted)" id="fault">Fault: NOT_READY</span>
+      </div>
+      <div class="mode-banner">
+        <div>
+          <div style="font-size:0.73rem;color:var(--muted)">VOTER MODE</div>
+          <div id="mode" class="mode-value SAFE">SAFE</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:0.73rem;color:var(--muted)">LOCKED ROUTES</div>
+          <div id="locks" style="font-weight:700;font-family:var(--mono)">None</div>
+        </div>
+      </div>
+      <div id="guidance" class="guidance">Waiting for the voter and both channels to become ready.</div>
+
+      <div class="metrics">
+        <div class="metric"><span>Point Cmd</span><strong id="point-command">NORMAL</strong></div>
+        <div class="metric"><span>P50 / P99</span><strong id="p5099">—</strong></div>
+        <div class="metric"><span>Max Round</span><strong id="max">—</strong></div>
+        <div class="metric"><span>Cycles</span><strong id="cycles">—</strong></div>
+        <div class="metric"><span>Epochs A / B</span><strong id="epochs">—</strong></div>
+        <div class="metric"><span>Alerts</span><strong id="alerts">0</strong></div>
+      </div>
+
+      <div class="controls">
+        <button class="cmd" data-command="request r1">Request R1 (Main)</button>
+        <button class="cmd" data-command="request r2">Request R2 (Branch)</button>
+        <button class="cmd secondary" data-command="reset">Request Reset</button>
+        <button class="cmd secondary" data-command="stats">Refresh Stats</button>
+        <button class="cmd warn fault-control" data-command="stall a 100">Inject Stall A (100ms)</button>
+        <button class="cmd danger fault-control" data-command="flip b 3">Inject Flip B (Mismatch)</button>
+        <button class="cmd warn fault-control" data-command="ghost j 6">Inject Ghost (J · 6s)</button>
+        <button class="cmd secondary" id="auto-btn" data-command="auto on">Auto-Traffic: OFF</button>
       </div>
       <p id="message" aria-live="polite"></p>
-      <ul id="trains"></ul>
+
+      <div class="train-cards" id="trains"></div>
+      <div class="train-cards" id="signals-panel" style="margin-top:8px">
+        <div class="train-card" style="display:flex;align-items:center;justify-content:space-between">
+          <span>Signal S1 (R1)</span>
+          <span class="badge fail" id="s1-badge">RED</span>
+        </div>
+        <div class="train-card" style="display:flex;align-items:center;justify-content:space-between">
+          <span>Signal S2 (R2)</span>
+          <span class="badge fail" id="s2-badge">RED</span>
+        </div>
+      </div>
     </aside>
   </div>
-</main>
+
+  <div class="bottom-grid">
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Backside QNX 8.0 Dual-Channel Pipeline</span>
+        <span style="font-size:0.75rem;color:var(--muted)" id="pipeline-note">CRC32 · Seq · Epoch · 12ms MsgSend</span>
+      </div>
+      <div class="pipeline">
+        <div class="node active" id="node-io">
+          <strong>ilk_io</strong>
+          <small>TCP :5555 (Prio 45)</small>
+        </div>
+        <div class="arrow">⇄</div>
+        <div class="node active" id="node-vote">
+          <strong>ilk_vote</strong>
+          <small id="vote-sub">Voter (Prio 55)</small>
+        </div>
+        <div class="arrow">⇄</div>
+        <div class="node active" id="node-dev">
+          <strong>/dev/interlock</strong>
+          <small>sup (Prio 40)</small>
+        </div>
+      </div>
+      <div class="channels-row">
+        <div class="node active" id="node-cha">
+          <strong>ilk_a · Engine A</strong>
+          <small id="cha-sub">Prio 50 · Epoch 1</small>
+        </div>
+        <div class="node active" id="node-chb">
+          <strong>ilk_b · Engine B</strong>
+          <small id="chb-sub">Prio 50 · Epoch 1</small>
+        </div>
+      </div>
+      <div class="wire-box">
+        <div><span>TX &gt; </span><span id="wire-in" style="color:#e2e8f0">IN —</span></div>
+        <div><span>RX &lt; </span><span id="wire-out" style="color:#86efac">OUT —</span></div>
+      </div>
+      <div class="wire-box" style="margin-top:10px;border-color:rgba(59,130,246,0.35)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#e2e8f0;font-family:system-ui,sans-serif;font-size:0.78rem">Advisory AI Health &amp; Anomaly Monitor</strong>
+          <span class="badge pass" id="adv-badge">OPTIMAL · 100%</span>
+        </div>
+        <div style="height:6px;background:#1e293b;border-radius:999px;overflow:hidden;margin-bottom:6px">
+          <div id="adv-bar" style="height:100%;width:100%;background:var(--green);transition:width 0.25s ease"></div>
+        </div>
+        <div id="adv-insight" style="color:#cbd5e1;font-family:system-ui,sans-serif;font-size:0.77rem">Analyzing QNX round-trip baseline…</div>
+        <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.7rem;color:var(--muted)">
+          <span id="adv-stats">RTT: — µs · Base: — µs · z=0.00σ</span>
+          <span>ADVISORY ONLY — NOT IN SAFETY PATH</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">QNX Engine &amp; Voter Event Log</span>
+        <span style="font-size:0.75rem;color:var(--muted)">Live protocol &amp; state transitions</span>
+      </div>
+      <div class="log-stream" id="log-stream"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Live Safety Observers &amp; Latency</span>
+        <span style="font-size:0.75rem;color:var(--muted)">O1–O5 + log2 µs</span>
+      </div>
+      <div class="rules-list" id="rules-list"></div>
+      <canvas id="hist-canvas" width="380" height="88"></canvas>
+    </section>
+  </div>
+</div>
+
 <script>
-  const sectionCoordinates = {
-    T1: [145, 115], T2: [145, 245], J: [358, 194], T3: [585, 194]
+(() => {
+  // --- Live State & Smooth Interpolation ---
+  let latestState = null;
+  let smoothTrains = {
+    1: { s: 0.058, visible: false, waiting: false, section: null },
+    2: { s: 0.058, visible: false, waiting: false, section: null }
   };
-  async function refresh() {
-    try {
-      const response = await fetch("/api/state", {cache: "no-store"});
-      const state = await response.json();
-      document.getElementById("connection").textContent =
-        state.connected ? "QNX bridge connected" : "QNX bridge unavailable";
-      const mode = document.getElementById("mode");
-      mode.textContent = state.mode;
-      mode.className = "status " + (state.mode === "NORMAL" ? "normal" : "safe");
-      document.getElementById("fault").textContent = "Fault: " + state.fault_name;
-      document.getElementById("guidance").textContent =
-        state.operator_guidance;
-      document.getElementById("runtime").textContent =
-        "Simulator uptime: " + state.elapsed.toFixed(1) + " s";
-      document.getElementById("occupancy").textContent =
-        "Occupied sections: " + (state.occupancy.join(", ") || "none");
-      document.getElementById("point-command").textContent =
-        state.point_cmd === 1 ? "NORMAL" : "REVERSE";
-      document.getElementById("point").textContent =
-        state.point_det === 0 ? "MOVING" :
-        (state.point_det === 1 ? "NORMAL" : "REVERSE");
-      document.getElementById("locks").textContent =
-        state.locked.join(", ") || "None";
-      document.getElementById("alerts").textContent =
-        state.violations.length;
-      for (const section of ["T1", "T2", "J", "T3"]) {
-        document.getElementById("section-" + section).classList.toggle(
-          "occupied", state.occupancy.includes(section));
-      }
-      for (const route of ["R1", "R2"]) {
-        document.getElementById("signal-" + route).classList.toggle(
-          "green", state.green.includes(route) && state.mode !== "SAFE");
-      }
-      for (const train of state.trains) {
-        const marker = document.getElementById("train-" + train.route);
-        const position = sectionCoordinates[train.section] ||
-          (train.route === 1 ? [70, 115] : [70, 245]);
-        marker.setAttribute("cx", position[0]);
-        marker.setAttribute("cy", position[1]);
-        marker.style.opacity = train.done ? "0" : "1";
-      }
-      const stats = state.stats || {};
-      document.getElementById("p50").textContent =
-        stats.p50_us === undefined ? "—" : stats.p50_us + " µs";
-      document.getElementById("p99").textContent =
-        stats.p99_us === undefined ? "—" : stats.p99_us + " µs";
-      document.getElementById("max").textContent =
-        stats.max_us === undefined ? "—" : stats.max_us + " µs";
-      document.getElementById("trains").innerHTML = state.trains.map(
-        train => "<li>R" + train.route + ": " +
-          (train.done ? "complete" :
-            (train.section || (train.waiting ? "waiting for signal" : "approach"))) +
-          "</li>").join("");
-      document.querySelectorAll(".fault-control").forEach(button => {
-        button.hidden = !state.fault_hooks;
-      });
-    } catch (error) {
-      document.getElementById("connection").textContent =
-        "View server error: " + error;
+  let smoothPoint = 0; // 0 = NORMAL (straight), 1 = REVERSE (branch)
+
+  // --- 3D Camera State ---
+  const camPresets = {
+    iso:   { yaw: -0.52, pitch: 0.68, zoom: 1.48, panX: 0, panY: 0 },
+    tower: { yaw: -0.18, pitch: 0.42, zoom: 1.72, panX: -15, panY: 10 },
+    top:   { yaw: 0.0,   pitch: 1.48, zoom: 1.38, panX: 0, panY: 0 }
+  };
+  let cam = { ...camPresets.iso };
+  let dragging = false, lastMouse = { x: 0, y: 0 };
+
+  const canvas = document.getElementById("scene3d");
+  const ctx = canvas.getContext("2d");
+
+  document.querySelectorAll(".cam-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cam-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      cam = { ...camPresets[btn.dataset.cam] };
+    });
+  });
+
+  canvas.addEventListener("mousedown", e => {
+    dragging = true;
+    lastMouse = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener("mouseup", () => dragging = false);
+  window.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastMouse.x;
+    const dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    cam.yaw -= dx * 0.007;
+    cam.pitch = Math.max(0.22, Math.min(1.52, cam.pitch + dy * 0.007));
+  });
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    cam.zoom = Math.max(0.75, Math.min(2.8, cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  }, { passive: false });
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     }
   }
-  document.querySelectorAll("button[data-command]").forEach(button => {
-    button.addEventListener("click", async () => {
-      const message = document.getElementById("message");
-      try {
-        const response = await fetch("/api/command", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({command: button.dataset.command})
+
+  // --- 3D Projection ---
+  function project(x, y, z) {
+    const w = canvas.width, h = canvas.height;
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const rx = x * cy - y * sy;
+    const ry = x * sy + y * cy;
+    const yTilt = ry * sp - z * cp;
+    const depth = ry * cp + z * sp;
+    const perspective = 780 / (780 + depth);
+    const scale = cam.zoom * perspective * (w / 920);
+    return {
+      x: w * 0.5 + (rx + cam.panX) * scale,
+      y: h * 0.54 + (yTilt + cam.panY) * scale,
+      scale,
+      depth
+    };
+  }
+
+  // --- Track Spline Geometry ---
+  // Main straight line: T1 (-270..-50, y=0), J (-50..70, y=0), T3 (70..280, y=0)
+  // Branch line T2: (-270..-175, y=88) curving via cubic Bezier to (-50, 0)
+  function bezierPoint(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    const x = u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0];
+    const y = u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1];
+    const dx = 3*u*u*(p1[0]-p0[0]) + 6*u*t*(p2[0]-p1[0]) + 3*t*t*(p3[0]-p2[0]);
+    const dy = 3*u*u*(p1[1]-p0[1]) + 6*u*t*(p2[1]-p1[1]) + 3*t*t*(p3[1]-p2[1]);
+    return { x, y, angle: Math.atan2(dy, dx) };
+  }
+
+  // Continuous route distance parameterization (s in [0, 1]) for articulated multi-car trains
+  function sampleRouteArc(route, s) {
+    // Map normalized distance along full route:
+    // Approach: -280..-230, T1/T2: -230..-50, J: -50..70, T3: 70..275
+    const totalX = 555;
+    const xPos = -280 + s * totalX;
+    if (route === 1) {
+      return { x: xPos, y: 0, angle: 0 };
+    }
+    // Route 2: straight on y=88 until x=-165, then bezier to (-50,0), then straight on y=0
+    if (xPos <= -165) {
+      return { x: xPos, y: 88, angle: 0 };
+    }
+    if (xPos < -50) {
+      const k = (xPos - (-165)) / 115;
+      return bezierPoint([-165, 88], [-115, 88], [-95, 0], [-50, 0], k);
+    }
+    return { x: xPos, y: 0, angle: 0 };
+  }
+
+  function routeProgressScalar(section, progress, waiting) {
+    const p = Math.max(0, Math.min(1, progress || 0));
+    if (section === null) {
+      // Approach sits at x=-248 (s ~ 0.058), nudges slightly forward while green dwell
+      return 0.058 + p * 0.032;
+    }
+    if (section === "T1" || section === "T2") {
+      return 0.09 + p * (180 / 555);
+    }
+    if (section === "J") {
+      return (230 / 555) + p * (120 / 555);
+    }
+    if (section === "T3") {
+      return (350 / 555) + p * (200 / 555);
+    }
+    return 0.058;
+  }
+
+  function buildTrackPoints(kind) {
+    const pts = [];
+    if (kind === "main") {
+      for (let x = -275; x <= 285; x += 12) {
+        let sec = "T1";
+        if (x >= -50 && x < 70) sec = "J";
+        else if (x >= 70) sec = "T3";
+        pts.push({ x, y: 0, angle: 0, sec });
+      }
+    } else {
+      for (let x = -275; x < -165; x += 12) {
+        pts.push({ x, y: 88, angle: 0, sec: "T2" });
+      }
+      for (let i = 0; i <= 12; i++) {
+        const bp = bezierPoint([-165, 88], [-115, 88], [-95, 0], [-50, 0], i / 12);
+        pts.push({ x: bp.x, y: bp.y, angle: bp.angle, sec: "T2" });
+      }
+    }
+    return pts;
+  }
+  const mainTrack = buildTrackPoints("main");
+  const branchTrack = buildTrackPoints("branch");
+
+  // --- 3D Drawing Helpers ---
+  function drawPoly(points3d, fill, stroke, lineWidth = 1) {
+    const p2 = points3d.map(pt => project(pt[0], pt[1], pt[2]));
+    ctx.beginPath();
+    ctx.moveTo(p2[0].x, p2[0].y);
+    for (let i = 1; i < p2.length; i++) ctx.lineTo(p2[i].x, p2[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  }
+
+  function drawBox3D(cx, cy, cz, sx, sy, sz, angle, colors) {
+    const hx = sx / 2, hy = sy / 2;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const rot = (lx, ly, lz) => [
+      cx + lx * c - ly * s,
+      cy + lx * s + ly * c,
+      cz + lz
+    ];
+    const b0 = rot(-hx, -hy, 0), b1 = rot(hx, -hy, 0), b2 = rot(hx, hy, 0), b3 = rot(-hx, hy, 0);
+    const t0 = rot(-hx, -hy, sz), t1 = rot(hx, -hy, sz), t2 = rot(hx, hy, sz), t3 = rot(-hx, hy, sz);
+    const faces = [
+      { pts: [b0, b1, t1, t0], col: colors.sideA || colors.side },
+      { pts: [b1, b2, t2, t1], col: colors.front || colors.side },
+      { pts: [b2, b3, t3, t2], col: colors.sideB || colors.side },
+      { pts: [b3, b0, t0, t3], col: colors.back || colors.side },
+      { pts: [t0, t1, t2, t3], col: colors.top }
+    ];
+    faces.sort((a, b) => {
+      const da = a.pts.reduce((acc, p) => acc + project(p[0], p[1], p[2]).depth, 0) / 4;
+      const db = b.pts.reduce((acc, p) => acc + project(p[0], p[1], p[2]).depth, 0) / 4;
+      return db - da;
+    });
+    for (const f of faces) drawPoly(f.pts, f.col, "rgba(0,0,0,0.28)", 0.8);
+  }
+
+  function drawTrackStrip(pts, state) {
+    const occupied = new Set(state ? state.occupancy : []);
+    const locked = new Set(state ? state.locked : []);
+    const green = new Set(state ? state.green : []);
+    const ghosts = new Set(state ? state.ghosts : []);
+    const isSafe = !state || state.mode === "SAFE";
+
+    // Ballast bed
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const nxA = -Math.sin(a.angle), nyA = Math.cos(a.angle);
+      const nxB = -Math.sin(b.angle), nyB = Math.cos(b.angle);
+      const w = 18;
+      const isOcc = occupied.has(a.sec);
+      const isGhost = ghosts.has(a.sec);
+      const isR1Path = a.sec === "T1" || a.sec === "J" || a.sec === "T3";
+      const isR2Path = a.sec === "T2" || a.sec === "J" || a.sec === "T3";
+      const isR1Green = !isSafe && green.has("R1") && isR1Path;
+      const isR2Green = !isSafe && green.has("R2") && isR2Path;
+      const isR1Lock = locked.has("R1") && isR1Path;
+      const isR2Lock = locked.has("R2") && isR2Path;
+
+      let ballastCol = "#262f3b";
+      if (isGhost) ballastCol = "#5c1f24";
+      else if (isOcc) ballastCol = "#523a18";
+      else if (isR1Green || isR2Green) ballastCol = "#164429";
+      else if (isR1Lock || isR2Lock) ballastCol = "#3d3114";
+
+      drawPoly([
+        [a.x - nxA * w, a.y - nyA * w, 0],
+        [a.x + nxA * w, a.y + nyA * w, 0],
+        [b.x + nxB * w, b.y + nyB * w, 0],
+        [b.x - nxB * w, b.y - nyB * w, 0]
+      ], ballastCol, null);
+
+      // Vivid Aspect / Lock / Occupancy glowing center ribbon
+      if (isGhost || isOcc || isR1Green || isR2Green || isR1Lock || isR2Lock) {
+        const pulse = isGhost ? (0.45 + 0.45 * Math.sin(performance.now() * 0.01)) : 0.78;
+        const glowCol = isGhost
+          ? `rgba(239, 68, 68, ${pulse})`
+          : isOcc
+            ? "rgba(249, 115, 22, 0.78)"
+            : (isR1Green || isR2Green)
+              ? "rgba(34, 197, 94, 0.72)"
+              : "rgba(245, 158, 11, 0.55)";
+        drawPoly([
+          [a.x - nxA * 5.2, a.y - nyA * 5.2, 0.5],
+          [a.x + nxA * 5.2, a.y + nyA * 5.2, 0.5],
+          [b.x + nxB * 5.2, b.y + nyB * 5.2, 0.5],
+          [b.x - nxB * 5.2, b.y - nyB * 5.2, 0.5]
+        ], glowCol, null);
+      }
+    }
+
+    // 3D Sleepers (ties)
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      drawBox3D(p.x, p.y, 0.5, 4.2, 24, 2.2, p.angle, {
+        top: "#4e443b",
+        side: "#332c26"
+      });
+    }
+
+    // Twin Steel Rails
+    for (const offset of [-7.5, 7.5]) {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const nx = -Math.sin(p.angle) * offset, ny = Math.cos(p.angle) * offset;
+        const pr = project(p.x + nx, p.y + ny, 4.2);
+        if (i === 0) ctx.moveTo(pr.x, pr.y);
+        else ctx.lineTo(pr.x, pr.y);
+      }
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const nx = -Math.sin(p.angle) * offset, ny = Math.cos(p.angle) * offset;
+        const pr = project(p.x + nx, p.y + ny, 3.0);
+        if (i === 0) ctx.moveTo(pr.x, pr.y);
+        else ctx.lineTo(pr.x, pr.y);
+      }
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+    }
+  }
+
+  function drawSwitchPoint(state) {
+    // Switch motor box at (-52, -22)
+    const moving = state && state.point_det === 0;
+    const isRev = smoothPoint > 0.5;
+    drawBox3D(-52, -24, 0, 14, 10, 8, 0, {
+      top: moving ? "#f59e0b" : "#334155",
+      side: "#1e293b",
+      front: "#475569"
+    });
+    // Animated switch blades at (-50, 0) -> (-72, 0 or +16)
+    const tipY = smoothPoint * 13;
+    for (const off of [-7.5, 7.5]) {
+      const a = project(-46, off, 4.6);
+      const b = project(-74, off + tipY, 4.6);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = moving ? "#fbbf24" : (isRev ? "#38bdf8" : "#22c55e");
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+    }
+  }
+
+  function drawSignal3D(x, y, label, aspect) {
+    // aspect: "GREEN" | "AMBER" | "RED"
+    const isGreen = aspect === "GREEN";
+    const isAmber = aspect === "AMBER";
+    const isRed = !isGreen && !isAmber;
+
+    // Concrete pad + Tall Steel Mast + Visor Housing (3-aspect traffic/rail signal)
+    drawBox3D(x, y, 0, 12, 12, 3.5, 0, { top: "#64748b", side: "#475569" });
+    drawBox3D(x, y, 3.5, 3.6, 3.6, 36, 0, { top: "#94a3b8", side: "#64748b" });
+    drawBox3D(x, y, 36, 11, 10, 24, 0, { top: "#1e293b", side: "#0f172a", front: "#111827" });
+
+    // 3 Aspect lenses (Red top, Amber middle, Green bottom)
+    const redPos = project(x - 6, y, 54);
+    const ambPos = project(x - 6, y, 47.5);
+    const grnPos = project(x - 6, y, 41);
+    const activePos = isGreen ? grnPos : (isAmber ? ambPos : redPos);
+    const glowRgb = isGreen ? "34,197,94" : (isAmber ? "245,158,11" : "239,68,68");
+
+    // Bright radial light bloom
+    const grad = ctx.createRadialGradient(
+      activePos.x, activePos.y, 1,
+      activePos.x, activePos.y, 32 * activePos.scale
+    );
+    grad.addColorStop(0, `rgba(${glowRgb}, 0.95)`);
+    grad.addColorStop(0.4, `rgba(${glowRgb}, 0.45)`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(activePos.x, activePos.y, 32 * activePos.scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    const r = Math.max(3.2, 4.1 * redPos.scale);
+    ctx.fillStyle = isRed ? "#ff4d4d" : "#3a1515";
+    ctx.beginPath(); ctx.arc(redPos.x, redPos.y, r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = isAmber ? "#fbbf24" : "#3b2c0c";
+    ctx.beginPath(); ctx.arc(ambPos.x, ambPos.y, r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = isGreen ? "#4ade80" : "#123320";
+    ctx.beginPath(); ctx.arc(grnPos.x, grnPos.y, r, 0, Math.PI * 2); ctx.fill();
+
+    // Floating high-contrast aspect pill above mast
+    const lbl = project(x, y, 69);
+    const text = `${label}: ${aspect}`;
+    ctx.font = "700 11px ui-monospace, monospace";
+    const tw = ctx.measureText(text).width + 14;
+    ctx.fillStyle = "rgba(11, 16, 23, 0.88)";
+    ctx.strokeStyle = isGreen ? "#22c55e" : (isAmber ? "#f59e0b" : "#ef4444");
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(lbl.x - tw / 2, lbl.y - 11, tw, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isGreen ? "#86efac" : (isAmber ? "#fde68a" : "#fca5a5");
+    ctx.textAlign = "center";
+    ctx.fillText(text, lbl.x, lbl.y + 2);
+  }
+
+  function drawTrainCar(pos, isLoco, route, waiting) {
+    const isR1 = route === 1;
+    const bodyColors = isR1
+      ? { top: "#60a5fa", side: "#1d4ed8", front: "#93c5fd", back: "#1e3a8a" }
+      : { top: "#f87171", side: "#b91c1c", front: "#fca5a5", back: "#7f1d1d" };
+
+    const nx = -Math.sin(pos.angle), ny = Math.cos(pos.angle);
+    const c = Math.cos(pos.angle), s = Math.sin(pos.angle);
+    const carLen = isLoco ? 30 : 28;
+    const halfLen = carLen / 2;
+
+    // Shadow
+    drawPoly([
+      [pos.x - halfLen*c - 9*nx, pos.y - halfLen*s - 9*ny, 1],
+      [pos.x + halfLen*c - 9*nx, pos.y + halfLen*s - 9*ny, 1],
+      [pos.x + halfLen*c + 9*nx, pos.y + halfLen*s + 9*ny, 1],
+      [pos.x - halfLen*c + 9*nx, pos.y - halfLen*s + 9*ny, 1]
+    ], "rgba(0,0,0,0.45)", null);
+
+    // Bogies
+    drawBox3D(pos.x, pos.y, 4, carLen - 4, 12, 4, pos.angle, {
+      top: "#1e293b", side: "#0f172a"
+    });
+    // Car body
+    drawBox3D(pos.x, pos.y, 8, carLen, 14, isLoco ? 15 : 13.5, pos.angle, bodyColors);
+    // Roof detail (pantograph on loco, AC pod on coach)
+    drawBox3D(pos.x, pos.y, isLoco ? 23 : 21.5, isLoco ? 14 : 16, 8, 2.2, pos.angle, {
+      top: "#cbd5e1", side: "#64748b"
+    });
+
+    if (isLoco) {
+      const head = project(pos.x + 16*c, pos.y + 16*s, 13);
+      const beamEnd = project(pos.x + 62*c, pos.y + 62*s, 4);
+      const grad = ctx.createLinearGradient(head.x, head.y, beamEnd.x, beamEnd.y);
+      grad.addColorStop(0, "rgba(254, 240, 138, 0.58)");
+      grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(6, 15 * head.scale);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(head.x, head.y);
+      ctx.lineTo(beamEnd.x, beamEnd.y);
+      ctx.stroke();
+
+      const tag = project(pos.x, pos.y, 34);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(waiting ? `T${route} (WAIT)` : `T${route}`, tag.x, tag.y);
+    }
+  }
+
+  function drawYardScenery(state) {
+    // 1. Station / Exit Platform along T3 (x=135..245, y=28)
+    drawBox3D(190, 32, 0, 115, 22, 6, 0, { top: "#475569", side: "#334155" });
+    // Yellow platform safety stripe
+    drawPoly([[133, 22, 6.2], [247, 22, 6.2], [247, 25, 6.2], [133, 25, 6.2]], "#eab308", null);
+    // Platform canopy pillars & roof
+    drawBox3D(160, 36, 6, 3, 3, 18, 0, { top: "#94a3b8", side: "#64748b" });
+    drawBox3D(220, 36, 6, 3, 3, 18, 0, { top: "#94a3b8", side: "#64748b" });
+    drawBox3D(190, 35, 24, 82, 16, 2.5, 0, { top: "#64748b", side: "#334155" });
+
+    // 2. Overhead Signal Gantry at Junction Entry (x=-50)
+    drawBox3D(-50, -32, 0, 4, 4, 48, 0, { top: "#94a3b8", side: "#475569" });
+    drawBox3D(-50, 32, 0, 4, 4, 48, 0, { top: "#94a3b8", side: "#475569" });
+    drawBox3D(-50, 0, 46, 5, 68, 4, 0, { top: "#cbd5e1", side: "#475569" });
+
+    // 3. Section boundary mileposts
+    for (const [mx, my, txt] of [[-230, -18, "T1"], [-50, 22, "J"], [70, -18, "T3"]]) {
+      drawBox3D(mx, my, 0, 2.5, 2.5, 11, 0, { top: "#e2e8f0", side: "#64748b" });
+    }
+  }
+
+  function drawEquipmentHut(state) {
+    // 3D QNX Interlocking Relay Hut at (15, -62)
+    drawBox3D(15, -66, 0, 42, 26, 22, 0, {
+      top: "#475569", side: "#334155", front: "#1e293b"
+    });
+    const ledCol = !state || state.mode === "SAFE" ? "#ef4444" : (state.mode === "NORMAL" ? "#22c55e" : "#f59e0b");
+    const led = project(15, -52, 16);
+    ctx.fillStyle = ledCol;
+    ctx.beginPath();
+    ctx.arc(led.x, led.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    const lbl = project(15, -66, 29);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("QNX 8.0 INTERLOCK", lbl.x, lbl.y);
+  }
+
+  function render3D(now) {
+    resizeCanvas();
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle ground grid
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = -300; x <= 300; x += 50) {
+      const a = project(x, -140, 0), b = project(x, 160, 0);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    for (let y = -140; y <= 160; y += 50) {
+      const a = project(-300, y, 0), b = project(300, y, 0);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+
+    // Smooth point & train interpolation
+    if (latestState) {
+      const targetPt = latestState.point_cmd === 2 ? 1 : 0;
+      smoothPoint += (targetPt - smoothPoint) * 0.12;
+      for (const tr of latestState.trains || []) {
+        const st = smoothTrains[tr.route];
+        st.visible = !tr.done;
+        st.waiting = tr.waiting;
+        st.section = tr.section;
+        const tgtS = routeProgressScalar(tr.section, tr.progress, tr.waiting);
+        st.s += (tgtS - st.s) * 0.22;
+      }
+    }
+
+    // Draw tracks
+    drawTrackStrip(branchTrack, latestState);
+    drawTrackStrip(mainTrack, latestState);
+    drawSwitchPoint(latestState);
+
+    // Section labels on ground
+    const secLabels = [
+      ["T1", -165, -24], ["T2", -195, 112], ["J (Point P)", 10, 26], ["T3", 175, -24]
+    ];
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (const [text, sx, sy] of secLabels) {
+      const p = project(sx, sy, 2);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(text, p.x, p.y);
+    }
+
+    // Depth-sorted 3D objects: scenery, hut, signals, articulated train cars
+    const greenSet = new Set(latestState ? latestState.green : []);
+    const lockSet = new Set(latestState ? latestState.locked : []);
+    const occSet = new Set(latestState ? latestState.occupancy : []);
+    const isSafe = !latestState || latestState.mode === "SAFE";
+    const s1Aspect = !isSafe && greenSet.has("R1") ? "GREEN"
+      : (!isSafe && lockSet.has("R1") && !occSet.has("T1") && !occSet.has("J") && !occSet.has("T3") ? "AMBER" : "RED");
+    const s2Aspect = !isSafe && greenSet.has("R2") ? "GREEN"
+      : (!isSafe && lockSet.has("R2") && !occSet.has("T2") && !occSet.has("J") && !occSet.has("T3") ? "AMBER" : "RED");
+    const items = [
+      { depth: project(190, 32, 10).depth, draw: () => drawYardScenery(latestState) },
+      { depth: project(15, -66, 10).depth, draw: () => drawEquipmentHut(latestState) },
+      { depth: project(-72, -24, 20).depth, draw: () => drawSignal3D(-72, -24, "S1", s1Aspect) },
+      { depth: project(-140, 112, 20).depth, draw: () => drawSignal3D(-140, 112, "S2", s2Aspect) }
+    ];
+    for (const route of [1, 2]) {
+      const st = smoothTrains[route];
+      if (!st.visible) continue;
+      // Locomotive + 2 articulated coaches behind it
+      const carOffsets = [
+        { ds: -0.125, loco: false },
+        { ds: -0.062, loco: false },
+        { ds: 0.0, loco: true }
+      ];
+      for (const car of carOffsets) {
+        const sCar = Math.max(0.01, st.s + car.ds);
+        const pos = sampleRouteArc(route, sCar);
+        items.push({
+          depth: project(pos.x, pos.y, 12).depth,
+          draw: () => drawTrainCar(pos, car.loco, route, st.waiting)
         });
-        const result = await response.json();
-        message.textContent = response.ok ? "Queued: " + result.queued :
-          "Command rejected: " + result.error;
-      } catch (error) {
-        message.textContent = "Command failed: " + error;
+      }
+    }
+    items.sort((a, b) => b.depth - a.depth);
+    for (const item of items) item.draw();
+
+    requestAnimationFrame(render3D);
+  }
+  requestAnimationFrame(render3D);
+
+  // --- Histogram Renderer ---
+  function drawHistogram(hist) {
+    const hc = document.getElementById("hist-canvas");
+    const hctx = hc.getContext("2d");
+    hctx.clearRect(0, 0, hc.width, hc.height);
+    if (!Array.isArray(hist) || hist.length === 0) {
+      hctx.fillStyle = "#64748b";
+      hctx.font = "11px ui-monospace, monospace";
+      hctx.fillText("Waiting for QNX voter round histogram…", 12, 48);
+      return;
+    }
+    const maxVal = Math.max(1, ...hist);
+    const bw = (hc.width - 16) / hist.length;
+    for (let i = 0; i < hist.length; i++) {
+      const barH = Math.round((hist[i] / maxVal) * (hc.height - 24));
+      hctx.fillStyle = hist[i] > 0 ? "#38bdf8" : "#1e293b";
+      hctx.fillRect(8 + i * bw, hc.height - 16 - barH, Math.max(2, bw - 2), Math.max(2, barH));
+    }
+    hctx.fillStyle = "#64748b";
+    hctx.font = "10px ui-monospace, monospace";
+    hctx.fillText("log2 µs buckets (0..31)", 8, hc.height - 4);
+  }
+
+  // --- API Polling ---
+  const ruleNames = {
+    O1: "O1 Mutual exclusion (S1 & S2 never both green)",
+    O2: "O2 Clear route (Green requires clear sections)",
+    O3: "O3 Point locking (No point move while locked)",
+    O4: "O4 No dual occupancy (One train per section)",
+    O5: "O5 Fail-safe SAFE mode (All signals red)"
+  };
+
+  async function refresh() {
+    try {
+      const response = await fetch("/api/state", { cache: "no-store" });
+      const state = await response.json();
+      latestState = state;
+
+      const dot = document.getElementById("conn-dot");
+      const conn = document.getElementById("connection");
+      if (!state.connected) {
+        dot.className = "dot err";
+        conn.textContent = "QNX Bridge Unavailable";
+      } else if (state.is_demo) {
+        dot.className = "dot warn";
+        conn.textContent = "Local Host Demo Mode (Simulated A/B+Voter)";
+      } else {
+        dot.className = "dot ok";
+        conn.textContent = "QNX 8.0 Guest Connected";
+      }
+
+      document.getElementById("runtime").textContent = state.elapsed.toFixed(1) + "s";
+      const stats = state.stats || {};
+      document.getElementById("seq-num").textContent = (state.out_frame.split(" ")[1] || "0");
+
+      const modeEl = document.getElementById("mode");
+      modeEl.textContent = state.mode;
+      modeEl.className = "mode-value " + state.mode;
+      document.getElementById("fault").textContent = "Fault: " + state.fault_name;
+      document.getElementById("guidance").textContent = state.operator_guidance;
+      document.getElementById("locks").textContent = (state.locked || []).join(", ") || "None";
+      document.getElementById("occupancy").textContent = (state.occupancy || []).join(", ") || "none";
+      document.getElementById("ghosts").textContent = (state.ghosts || []).join(", ") || "none";
+      document.getElementById("requested").textContent = (state.requested || []).join(", ") || "none";
+      document.getElementById("point-command").textContent = state.point_cmd === 1 ? "NORMAL" : "REVERSE";
+      document.getElementById("point").textContent =
+        state.point_det === 0 ? "MOVING" : (state.point_det === 1 ? "NORMAL" : "REVERSE");
+      document.getElementById("alerts").textContent = (state.violations || []).length;
+
+      const p50 = stats.p50_us === undefined ? "—" : stats.p50_us;
+      const p99 = stats.p99_us === undefined ? "—" : stats.p99_us;
+      document.getElementById("p5099").textContent = p50 + " / " + p99 + " µs";
+      document.getElementById("max").textContent = stats.max_us === undefined ? "—" : stats.max_us + " µs";
+      document.getElementById("cycles").textContent = stats.cycle === undefined ? "—" : stats.cycle;
+      document.getElementById("epochs").textContent =
+        (stats.epoch_a || "1") + " / " + (stats.epoch_b || "1");
+
+      document.getElementById("trains").innerHTML = (state.trains || []).map(tr => {
+        const st = tr.done ? "Complete" : (tr.section ? `${tr.section} (${Math.round((tr.progress||0)*100)}%)` : (tr.waiting ? "Waiting at Red" : "Ready"));
+        return `<div class="train-card"><div class="t-head"><span>Train ${tr.route} (R${tr.route})</span><span style="color:${tr.route===1?'#60a5fa':'#f87171'}">${tr.done?'DONE':'ACTIVE'}</span></div><div style="color:var(--muted)">${st}</div></div>`;
+      }).join("");
+
+      document.querySelectorAll(".fault-control").forEach(btn => {
+        btn.hidden = !state.fault_hooks;
+      });
+      const autoBtn = document.getElementById("auto-btn");
+      if (autoBtn) {
+        const on = Boolean(state.auto_traffic);
+        autoBtn.textContent = on ? "Auto-Traffic: ON" : "Auto-Traffic: OFF";
+        autoBtn.dataset.command = on ? "auto off" : "auto on";
+        autoBtn.className = on ? "cmd" : "cmd secondary";
+        autoBtn.style.background = on ? "var(--green)" : "";
+      }
+
+      const greenArr = new Set(state.green || []);
+      const lockArr = new Set(state.locked || []);
+      const occArr = new Set(state.occupancy || []);
+      const safeNow = state.mode === "SAFE";
+      const s1 = !safeNow && greenArr.has("R1") ? "GREEN"
+        : (!safeNow && lockArr.has("R1") && !occArr.has("T1") && !occArr.has("J") && !occArr.has("T3") ? "AMBER" : "RED");
+      const s2 = !safeNow && greenArr.has("R2") ? "GREEN"
+        : (!safeNow && lockArr.has("R2") && !occArr.has("T2") && !occArr.has("J") && !occArr.has("T3") ? "AMBER" : "RED");
+      const setSig = (id, asp) => {
+        const el = document.getElementById(id);
+        el.textContent = asp;
+        el.className = "badge " + (asp === "GREEN" ? "pass" : (asp === "AMBER" ? "" : "fail"));
+        el.style.background = asp === "AMBER" ? "rgba(245, 158, 11, 0.2)" : "";
+        el.style.color = asp === "AMBER" ? "#fcd34d" : "";
+      };
+      setSig("s1-badge", s1);
+      setSig("s2-badge", s2);
+
+      // QNX Pipeline nodes
+      const voteNode = document.getElementById("node-vote");
+      const chaNode = document.getElementById("node-cha");
+      const chbNode = document.getElementById("node-chb");
+      voteNode.className = "node " + (state.mode === "SAFE" ? "fault" : "active");
+      document.getElementById("vote-sub").textContent = `Prio 55 · ${state.mode}`;
+      chaNode.className = "node " + (state.fault_name.includes("_A") ? "fault" : "active");
+      chbNode.className = "node " + (state.fault_name.includes("_B") || state.fault_name === "MISMATCH" ? "fault" : "active");
+      document.getElementById("cha-sub").textContent = `Prio 50 · Epoch ${stats.epoch_a || 1}`;
+      document.getElementById("chb-sub").textContent = `Prio 50 · Epoch ${stats.epoch_b || 1}`;
+      document.getElementById("wire-in").textContent = state.in_frame || "IN —";
+      document.getElementById("wire-out").textContent = state.out_frame || "OUT —";
+
+      const adv = state.advisory || {};
+      const score = adv.health_score === undefined ? 100 : adv.health_score;
+      const advStatus = adv.status || "OPTIMAL";
+      const advBadge = document.getElementById("adv-badge");
+      advBadge.textContent = `${advStatus} · ${score}%`;
+      advBadge.className = "badge " + (advStatus === "OPTIMAL" ? "pass" : (advStatus === "CRITICAL" ? "fail" : ""));
+      advBadge.style.background = advStatus === "DEGRADED" ? "rgba(245,158,11,0.22)" : "";
+      advBadge.style.color = advStatus === "DEGRADED" ? "#fcd34d" : "";
+      const advBar = document.getElementById("adv-bar");
+      advBar.style.width = score + "%";
+      advBar.style.background = advStatus === "OPTIMAL" ? "var(--green)" : (advStatus === "DEGRADED" ? "var(--amber)" : "var(--red)");
+      document.getElementById("adv-insight").textContent = adv.insight || "";
+      document.getElementById("adv-stats").textContent =
+        `RTT: ${adv.rtt_us ?? "—"} µs · Base: ${adv.baseline_us ?? "—"} µs · z=${(adv.z_score ?? 0).toFixed(2)}σ`;
+
+      // Logs
+      const logEl = document.getElementById("log-stream");
+      const logs = state.recent_logs || [];
+      logEl.innerHTML = logs.slice().reverse().map(l =>
+        `<div class="log-row"><span class="log-t">${l.t.toFixed(1)}s</span><span class="log-src">[${l.source}]</span><span class="log-msg ${l.level}">${l.message}</span></div>`
+      ).join("");
+
+      // Safety rules
+      const rules = state.safety_rules || {};
+      document.getElementById("rules-list").innerHTML = Object.keys(ruleNames).map(k => {
+        const ok = rules[k] !== false;
+        return `<div class="rule-item"><span>${ruleNames[k]}</span><span class="badge ${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</span></div>`;
+      }).join("");
+
+      drawHistogram(stats.hist);
+    } catch (err) {
+      document.getElementById("conn-dot").className = "dot err";
+      document.getElementById("connection").textContent = "View Server Error: " + err;
+    }
+  }
+
+  document.querySelectorAll("button[data-command]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const msg = document.getElementById("message");
+      try {
+        const resp = await fetch("/api/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ command: btn.dataset.command })
+        });
+        const res = await resp.json();
+        msg.textContent = resp.ok ? "Queued: " + res.queued : "Rejected: " + res.error;
+      } catch (err) {
+        msg.textContent = "Command failed: " + err;
       }
     });
   });
+
   refresh();
-  setInterval(refresh, 250);
+  setInterval(refresh, 200);
+})();
 </script>
 </body>
 </html>
