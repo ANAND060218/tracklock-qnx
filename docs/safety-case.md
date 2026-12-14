@@ -84,7 +84,9 @@ F4 ghost hold/reset assertions.
    failures. It does not establish coverage of all hardware faults,
    Byzantine behavior, power loss, or common-mode faults.
 7. **Logging:** The build records process output and a recovery text log; it
-   does not currently use QNX `slog2`. M3 evidence also contains a
+   `ilk_vote` and `sup` now emit structured events to QNX `slog2`
+   (`tracklock_vote`, `tracklock_sup`), while M0–M6 evidence captures predate
+   `slog2` integration. M3 evidence also contains a
    `dispatch_handler` warning whose origin was not established.
 8. **Operational controls:** `/dev/interlock` epoch writes are trusted within
    the guest account configuration; this prototype does not implement a

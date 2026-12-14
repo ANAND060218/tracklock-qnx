@@ -107,9 +107,10 @@ locked until the route is safely cleared/reset.
 - `host/sim.py` moves simulated trains, updates occupancy and point
   detection, sends inputs to QNX, checks returned outputs with observer
   rules, and can host the web view.
-- `host/view.html` is a single-page inline-SVG view. It shows the junction,
-  trains, occupancy, signals, point command/detection, route locks, voter
-  mode/fault, observer alerts, timing statistics, and operator controls.
+- `host/view.html` is a single-page 3D Digital Twin view. It shows the junction,
+  multi-car trains, occupancy, 3-aspect signals, point command/detection, route
+  locks, voter mode/fault, QNX pipeline/logs, Advisory AI health monitor,
+  observer alerts, timing statistics, and operator controls.
 - `tools/explore.c` and `tools/explore_support.c` perform the finite engine
   exploration on the host.
 - `host/report.py` turns the saved scenario outputs and proof results into
@@ -241,8 +242,8 @@ wsl -d Ubuntu-24.04
 Then in Ubuntu (adjust paths for your installation):
 
 ```sh
-git clone https://github.com/ANAND060218/trainlock-qnx.git
-cd trainlock-qnx
+git clone https://github.com/ANAND060218/tracklock-qnx.git
+cd tracklock-qnx
 export QNX_SDP_WSL=/mnt/d/qnx800
 export QNX_QEMU_DIR=/mnt/d/qnx800/images/qemu/qemu
 export QNX_SSH_KEY="$HOME/.ssh/tracklock-qnx-ed25519"
@@ -423,7 +424,7 @@ Noteworthy files:
 ## 10. Current status and known limits
 
 - M0-M6 are implemented, evidenced, committed, and tagged. The repository is
-  public at <https://github.com/ANAND060218/trainlock-qnx>.
+  public at <https://github.com/ANAND060218/tracklock-qnx>.
 - The M6 fresh-clone F0 acceptance run passed. After that test, a QEMU
   restart did not restore SSH; the unresponsive guest was stopped. At the
   time this guide was written, QEMU was left off rather than leaving an
@@ -432,8 +433,10 @@ Noteworthy files:
   uploaded, and the Devpost project has not been submitted.
 - `CODELAB.md` is a draft in this repository; it has not been published to
   the QNX Codelabs site.
-- QNX event output currently uses process stdout/stderr and a recovery text
-  log, not `slog2`.
+- `ilk_vote` and `sup` emit structured events to QNX `slog2` (`tracklock_vote`
+  and `tracklock_sup` via `native/tracklock_log.h`), in addition to
+  stdout/stderr and the recovery text log; earlier M0–M6 evidence files predate
+  `slog2` integration.
 - The host simulator supplies synthetic occupancy and point detection;
   actual railway sensors, signals, points, routes, and fail-safe actuators
   are out of scope.

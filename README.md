@@ -6,7 +6,68 @@ host proof, QNX message channels, voter and supervisor, bridge and operator
 view, fault scenarios and report, and project documentation.
 
 For a full walkthrough of the design, source tree, behavior, tests, and
-reproduction commands, see the [complete project guide](PROJECT_GUIDE.md).
+reproduction commands, see the [complete project guide](PROJECT_GUIDE.md) and
+the [QNX 8.0 Codelab](CODELAB.md).
+
+![TrackLock 3D Digital Twin and QNX Telemetry Console](docs/evidence/view-3d.png)
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  subgraph Host["Host Simulator & 3D Console (Python 3)"]
+    SIM["host/sim.py<br/>Trains, Sensors, O1-O5 Observers"]
+    UI["host/view.html<br/>3D Digital Twin + Auto-Traffic"]
+    AI["AdvisoryMonitor<br/>Health & Z-Score (Non-Safety)"]
+    UI <--> SIM
+    SIM --> AI
+  end
+
+  subgraph QNX["QNX Neutrino RTOS 8.0 (x86_64 QEMU)"]
+    IO["ilk_io (Prio 45)<br/>TCP :5555 Bridge"]
+    VOTE["ilk_vote (Prio 55)<br/>2oo2 Voter + 150ms Watchdog"]
+    CHA["ilk_a (Prio 50)<br/>Engine A"]
+    CHB["ilk_b (Prio 50)<br/>Engine B"]
+    SUP["sup (Prio 40)<br/>Spawn + Epochs + slog2"]
+    DEV["/dev/interlock<br/>Resource Manager + slog2"]
+
+    IO <-->|MsgSend| VOTE
+    VOTE <-->|12ms MsgSend + CRC32| CHA
+    VOTE <-->|12ms MsgSend + CRC32| CHB
+    VOTE --> DEV
+    SUP -->|epoch update| DEV
+  end
+
+  SIM <-->|"IN / OUT TCP :5555"| IO
+```
+
+## QNX-specific technologies (for judge verification)
+
+| QNX Mechanism | Implementation | Evidence / Symbol |
+|---|---|---|
+| Microkernel process isolation | 5 separate QNX processes (`ilk_vote`, `ilk_a`, `ilk_b`, `ilk_io`, `sup`) | [native/](native/) |
+| Deterministic `SCHED_FIFO` priorities | Voter `55`, Channels `50`, Bridge `45`, Supervisor `40`, Load `20` | [realtime.h](native/realtime.h) |
+| Native IPC + 12 ms timeout | `name_attach`, `name_open`, `MsgSend` / `MsgReceive` / `MsgReply` | [channels.c](native/ilk_vote/channels.c) |
+| Pulse timer + stale watchdog | `timer_create(CLOCK_MONOTONIC)` + `SIGEV_PULSE_INIT` (150 ms) | [native/ilk_vote/main.c](native/ilk_vote/main.c) |
+| Custom Resource Manager | `/dev/interlock` (`resmgr_attach`, live histogram + epoch/reset control) | [resmgr.c](native/ilk_vote/resmgr.c) |
+| QNX `slog2` system logging | `slog2_register` + `vslog2f` (`slog2info \| grep tracklock`) | [tracklock_log.h](native/tracklock_log.h) |
+| Supervisor & channel epochs | `posix_spawn` + respawn epoch increments + `ClockCycles()` recovery | [native/sup/main.c](native/sup/main.c) |
+
+## Quick check for judges (no QNX hardware required)
+
+1. **Exhaustive C engine proof + 10 planted safety mutants** (requires GCC + Python 3):
+   ```sh
+   make check
+   ```
+2. **Host unit tests** (requires Python 3):
+   ```sh
+   python3 -m unittest discover -s host -p 'test_*.py' -v
+   ```
+3. **3D Digital Twin & Advisory AI UI preview** (built-in local dual-channel demo mode):
+   ```sh
+   python3 host/sim.py --demo --fault-hooks
+   ```
+   Open `http://127.0.0.1:8080`, click **Auto-Traffic: OFF → ON**, or inject **Flip B (Mismatch)** / **Stall A** / **Ghost (J)** and **Request Reset**.
 
 The two engines are diverse only at the implementation level; this is not
 independent safety certification. TrackLock is a hackathon prototype, not a
@@ -192,7 +253,12 @@ The supervisor launches the voter, channels A/B, and TCP bridge. The bridge
 accepts validated `IN` lines on guest port 5555 and returns voter results as
 `OUT` lines. The host simulator runs at 50 ms, moves both trains through
 T1/T2, J, and T3, moves the points over two seconds, and runs O1-O5 safety
-observers. The inline-SVG view is served locally on port 8080.
+observers. The **3D Digital Twin** console (`host/view.html`) is served locally
+on port 8080 with interactive orbit/zoom, multi-car articulated 3D trains,
+3-aspect signals, **Auto-Traffic** mode, live QNX pipeline/wire-frame logs,
+and a host-side **Advisory AI Health & Anomaly Monitor** (strictly outside the
+safety decision path). An offline `--demo` flag is also available to preview the
+3D UI without a QNX guest.
 
 Run the host unit tests and deploy the M4 programs from WSL:
 
@@ -288,6 +354,7 @@ licensed under the root [MIT license](LICENSE).
 No EN 50126, EN 50128, or EN 50129 certification or SIL level is claimed.
 Both decision engines were written for this project by the same authoring
 team and are diversity-light. There are no field sensors, railway hardware,
-or real interlocking data in this prototype. The host simulator supplies
-occupancy/point observations. The project logs to process output and a
-recovery text file; it does not currently use QNX `slog2`.
+or real interlocking data in this prototype. The host simulator supplies occupancy/point observations. `ilk_vote` and `sup`
+emit structured events to QNX `slog2` (`tracklock_vote` and `tracklock_sup`,
+inspectable via `slog2info | grep tracklock`), in addition to stdout/stderr
+and the recovery timing file.

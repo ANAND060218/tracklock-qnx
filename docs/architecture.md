@@ -91,8 +91,9 @@ bridge, not directly to the voter.
 The current build captures process messages on standard output/error and
 writes supervisor recovery timing to `/tmp/tracklock-recovery.log` in the
 guest. The evidence runner saves the relevant output under
-`docs/evidence/`. It does not currently write events through QNX `slog2`;
-do not describe the captured logs as slog2 records.
+`docs/evidence/`. `ilk_vote` and `sup` also emit structured events to QNX `slog2`
+(`tracklock_vote` and `tracklock_sup`), viewable via `slog2info | grep tracklock`;
+the earlier M0–M6 evidence captures in `docs/evidence/` predate `slog2` integration.
 
 The host simulator independently checks QNX output against its modeled
 occupancy and tracks five observer conditions: conflicting green signals,
