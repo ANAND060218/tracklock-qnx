@@ -266,12 +266,11 @@ The supervisor launches the voter, channels A/B, and TCP bridge. The bridge
 accepts validated `IN` lines on guest port 5555 and returns voter results as
 `OUT` lines. The host simulator runs at 50 ms, moves both trains through
 T1/T2, J, and T3, moves the points over two seconds, and runs O1-O5 safety
-observers. The **3D Digital Twin** console (`host/view.html`) is served locally
-on port 8080 with interactive orbit/zoom, multi-car articulated 3D trains,
-3-aspect signals, **Auto-Traffic** mode, live QNX pipeline/wire-frame logs,
-and a host-side **Advisory AI Health & Anomaly Monitor** (strictly outside the
-safety decision path). An offline `--demo` flag is also available to preview the
-3D UI without a QNX guest.
+observers. - **3D Digital Twin & Telemetry Console:** An interactive browser-based 3D
+  junction (`host/view.html`) with multi-car articulated trains, 3-aspect UI
+  signals (`RED` / `GREEN` from QNX, plus a UI-only `AMBER` indicator while
+  Point `P` is moving), animated switch blades, **Auto-Traffic** continuous
+  dispatch, live QNX pipeline/wire-frame inspection, and fault-injection hooks.
 
 Run the host unit tests and deploy the M4 programs from WSL:
 
@@ -355,8 +354,9 @@ M0-M7 implementation, documentation, `slog2` logging, and the public
 repository is public under the root [MIT license](LICENSE).
 
 **Safety & Design Limitations (Stated Openly):**
-- **Voter crash (`ilk_vote`):** The 2oo2 voter safety argument covers faults detected by `ilk_vote`. If `ilk_vote` itself crashes, `ilk_io` loses its voter connection, the host simulator's 150 ms stale-input watchdog holds all signals **RED (`SAFE`)**, and `sup` respawns `ilk_vote` (in a real railway system, an external hardware watchdog relay would cut signal power).
+- **Known gap — voter crash (`ilk_vote`):** Our safety claim covers faults detected by `ilk_vote`. We have not tested a crash of `ilk_vote` itself. A real system would need an independent hardware watchdog to force signals to red.
 - **Common-mode limitation:** Both Engine A and Engine B share the same specification and authoring team (diversity-light); a common-mode bug in the specification could cause both channels to agree on a wrong output.
 - **Timing interval (`11,932 µs` vs. `12 ms`):** The `12 ms` `TimerTimeout` applies per channel `MsgSend`, whereas `11,932 µs` in `F6` is the total voter round-trip under 4-vCPU QEMU TCG load—QEMU TCG timings are observational, not hard real-time guarantees.
-- **20 abstracted states:** The finite model abstracts continuous train kinematics and physical track circuits into 4 occupancy bits (`T1`, `T2`, `J`, `T3`), point command/detection (`NORMAL`, `REVERSE`, `MOVING`), route locks (`R1`, `R2`), and signal aspects (`RED`, `GREEN`).
-- **Simulation & AI disclosure:** Trains, sensors, and points are simulated on the host (`host/sim.py`). AI assistance (Copilot / Antigravity) was substantial across implementation, debugging, test tooling, and documentation. No EN 50126/50128/50129 certification or SIL level is claimed. `ilk_vote` and `sup` emit structured events to QNX `slog2` (`tracklock_vote` and `tracklock_sup`, see [slog2-live.txt](docs/evidence/slog2-live.txt)), in addition to stdout/stderr and the recovery timing file.
+- **20 reachable states:** The 20 reachable states are the engine's internal memory (such as route locks, point command, and which sections have been occupied). Occupancy and point detection are inputs, tried across all specified values (`15,380` transitions).
+- **UI-only Amber signal:** The C engine outputs strictly `RED` or `GREEN`; the `AMBER` aspect exists only in the 3D UI (`host/view.html`) while a route is locked and waiting on point movement.
+- **Simulation & AI disclosure:** Trains, sensors, and points are simulated on the host (`host/sim.py`). AI assistance was substantial: Copilot / Antigravity assisted with implementation, debugging, test tooling, and documentation, and Edge TTS / Google Flow assisted with demo video narration and intro visuals. No EN 50126/50128/50129 certification or SIL level is claimed. `ilk_vote` and `sup` emit structured events to QNX `slog2` (`tracklock_vote` and `tracklock_sup`, raw `slog2info` capture in [slog2-live.txt](docs/evidence/slog2-live.txt)), in addition to stdout/stderr and the recovery timing file.
