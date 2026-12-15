@@ -429,12 +429,12 @@ Noteworthy files:
   restart did not restore SSH; the unresponsive guest was stopped. At the
   time this guide was written, QEMU was left off rather than leaving an
   unresponsive VM running.
-- M7 is not complete: no public sub-three-minute demo video is recorded or
-  uploaded, and the Devpost project has not been submitted.
-- `CODELAB.md` is a draft in this repository; it has not been published to
-  the QNX Codelabs site.
+- M7 is complete: the public sub-three-minute demo video is at
+  <https://youtu.be/4O-WBW_wW94>, and `CODELAB.md` is published in this
+  repository.
 - `ilk_vote` and `sup` emit structured events to QNX `slog2` (`tracklock_vote`
-  and `tracklock_sup` via `native/tracklock_log.h`), in addition to
+  and `tracklock_sup` via `native/tracklock_log.h`, captured in
+  [docs/evidence/slog2-live.txt](docs/evidence/slog2-live.txt)), in addition to
   stdout/stderr and the recovery text log; earlier M0–M6 evidence files predate
   `slog2` integration.
 - The host simulator supplies synthetic occupancy and point detection;

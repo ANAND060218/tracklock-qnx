@@ -6,10 +6,23 @@ host proof, QNX message channels, voter and supervisor, bridge and operator
 view, fault scenarios and report, and project documentation.
 
 For a full walkthrough of the design, source tree, behavior, tests, and
-reproduction commands, see the [complete project guide](PROJECT_GUIDE.md) and
-the [QNX 8.0 Codelab](CODELAB.md).
+reproduction commands, see the [complete project guide](PROJECT_GUIDE.md),
+the [QNX 8.0 Codelab](CODELAB.md), and the
+[YouTube Demo Video](https://youtu.be/4O-WBW_wW94).
 
 ![TrackLock 3D Digital Twin and QNX Telemetry Console](docs/evidence/view-3d.png)
+
+## Who this is for (Impact)
+
+Commercial railway interlockings are closed and proprietary. TrackLock provides
+an **open-source, reproducible 2-out-of-2 (2oo2) fail-safe control lab on
+QNX 8.0** for:
+- **University students & embedded engineers** learning QNX Neutrino IPC,
+  `SCHED_FIFO` priority scheduling, resource managers (`/dev/interlock`), and
+  `slog2` without proprietary railway hardware.
+- **Safety-critical researchers** studying bounded state-space exploration,
+  mutation testing, fault injection, and the separation between a deterministic
+  safety core and a non-safety advisory monitor.
 
 ## Architecture at a glance
 
@@ -50,12 +63,12 @@ flowchart LR
 | Native IPC + 12 ms timeout | `name_attach`, `name_open`, `MsgSend` / `MsgReceive` / `MsgReply` | [channels.c](native/ilk_vote/channels.c) |
 | Pulse timer + stale watchdog | `timer_create(CLOCK_MONOTONIC)` + `SIGEV_PULSE_INIT` (150 ms) | [native/ilk_vote/main.c](native/ilk_vote/main.c) |
 | Custom Resource Manager | `/dev/interlock` (`resmgr_attach`, live histogram + epoch/reset control) | [resmgr.c](native/ilk_vote/resmgr.c) |
-| QNX `slog2` system logging | `slog2_register` + `vslog2f` (`slog2info \| grep tracklock`) | [tracklock_log.h](native/tracklock_log.h) |
+| QNX `slog2` system logging | `slog2_register` + `vslog2f` ([slog2-live.txt](docs/evidence/slog2-live.txt)) | [tracklock_log.h](native/tracklock_log.h) |
 | Supervisor & channel epochs | `posix_spawn` + respawn epoch increments + `ClockCycles()` recovery | [native/sup/main.c](native/sup/main.c) |
 
 ## Quick check for judges (no QNX hardware required)
 
-1. **Exhaustive C engine proof + 10 planted safety mutants** (requires GCC + Python 3):
+1. **Exhaustive C engine model exploration + 10 planted safety mutants** (requires GCC + Python 3):
    ```sh
    make check
    ```
@@ -326,7 +339,7 @@ environment-specific observations, not real-time guarantees.
 | M5 F0-F7 guest runs | [F0.txt](docs/evidence/F0.txt), [F1.txt](docs/evidence/F1.txt), [F1-slog.txt](docs/evidence/F1-slog.txt), [F2.txt](docs/evidence/F2.txt), [F3.txt](docs/evidence/F3.txt), [F4.txt](docs/evidence/F4.txt), [F5.txt](docs/evidence/F5.txt), [F6.txt](docs/evidence/F6.txt), [F6-hist.csv](docs/evidence/F6-hist.csv), [F6-comparison.txt](docs/evidence/F6-comparison.txt), [F7.txt](docs/evidence/F7.txt) |
 | M5 host checks and report | [M5-host-tests.txt](docs/evidence/M5-host-tests.txt), [M5-host-check.txt](docs/evidence/M5-host-check.txt), [M5-report.txt](docs/evidence/M5-report.txt), [M5-report-check.txt](docs/evidence/M5-report-check.txt), [report.html](docs/evidence/report.html) |
 | Research / environment references | [collision.md](docs/evidence/collision.md), [qnx-apis.md](docs/qnx-apis.md) |
-| M6 docs and fresh-clone acceptance | [M6-doc-check.txt](docs/evidence/M6-doc-check.txt), [M6-fresh-clone-F0.txt](docs/evidence/M6-fresh-clone-F0.txt) |
+| M6 docs, `slog2` capture, and fresh-clone acceptance | [M6-doc-check.txt](docs/evidence/M6-doc-check.txt), [M6-fresh-clone-F0.txt](docs/evidence/M6-fresh-clone-F0.txt), [slog2-live.txt](docs/evidence/slog2-live.txt) |
 
 ## Architecture and safety notes
 
@@ -337,24 +350,13 @@ installed SDK are recorded in [docs/qnx-apis.md](docs/qnx-apis.md).
 
 ## Submission status, attribution, and limits
 
-M0-M6 implementation and documentation are complete, and this repository is
-public. M7 is not complete: there is no public demo video or submitted
-Devpost entry yet. Do not describe this project as a finished hackathon
-submission until those owner-controlled steps are done.
+M0-M7 implementation, documentation, `slog2` logging, and the public
+[YouTube demo video](https://youtu.be/4O-WBW_wW94) are complete, and this
+repository is public under the root [MIT license](LICENSE).
 
-AI assistance was substantial. An AI assistant using Copilot SDK in VS Code
-assisted with implementation, debugging, test/scenario tooling, and
-documentation. The project owner supplied the original idea and requirements
-and should disclose AI assistance in the submission. No other hackathon
-entrant's code was copied. QNX APIs were checked against the installed QNX SDP
-headers and documented references; the codelab uses the QNX codelab metadata
-and authoring conventions, not copied implementation code. TrackLock is
-licensed under the root [MIT license](LICENSE).
-
-No EN 50126, EN 50128, or EN 50129 certification or SIL level is claimed.
-Both decision engines were written for this project by the same authoring
-team and are diversity-light. There are no field sensors, railway hardware,
-or real interlocking data in this prototype. The host simulator supplies occupancy/point observations. `ilk_vote` and `sup`
-emit structured events to QNX `slog2` (`tracklock_vote` and `tracklock_sup`,
-inspectable via `slog2info | grep tracklock`), in addition to stdout/stderr
-and the recovery timing file.
+**Safety & Design Limitations (Stated Openly):**
+- **Voter crash (`ilk_vote`):** The 2oo2 voter safety argument covers faults detected by `ilk_vote`. If `ilk_vote` itself crashes, `ilk_io` loses its voter connection, the host simulator's 150 ms stale-input watchdog holds all signals **RED (`SAFE`)**, and `sup` respawns `ilk_vote` (in a real railway system, an external hardware watchdog relay would cut signal power).
+- **Common-mode limitation:** Both Engine A and Engine B share the same specification and authoring team (diversity-light); a common-mode bug in the specification could cause both channels to agree on a wrong output.
+- **Timing interval (`11,932 µs` vs. `12 ms`):** The `12 ms` `TimerTimeout` applies per channel `MsgSend`, whereas `11,932 µs` in `F6` is the total voter round-trip under 4-vCPU QEMU TCG load—QEMU TCG timings are observational, not hard real-time guarantees.
+- **20 abstracted states:** The finite model abstracts continuous train kinematics and physical track circuits into 4 occupancy bits (`T1`, `T2`, `J`, `T3`), point command/detection (`NORMAL`, `REVERSE`, `MOVING`), route locks (`R1`, `R2`), and signal aspects (`RED`, `GREEN`).
+- **Simulation & AI disclosure:** Trains, sensors, and points are simulated on the host (`host/sim.py`). AI assistance (Copilot / Antigravity) was substantial across implementation, debugging, test tooling, and documentation. No EN 50126/50128/50129 certification or SIL level is claimed. `ilk_vote` and `sup` emit structured events to QNX `slog2` (`tracklock_vote` and `tracklock_sup`, see [slog2-live.txt](docs/evidence/slog2-live.txt)), in addition to stdout/stderr and the recovery timing file.

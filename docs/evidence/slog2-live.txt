@@ -1,0 +1,9 @@
+QNX guest: QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+Command: sudo -n slog2info | grep tracklock | tail -n 6
+
+Dec 14 09:56:56.110          tracklock_sup.5214254               events      0  respawning child=ilk_b status=256 new_epoch=3
+Dec 14 09:56:56.183          tracklock_sup.5214254               events      0  respawning child=ilk_a status=256 new_epoch=6
+Dec 14 09:56:56.269          tracklock_sup.5214254               events      0  respawning child=ilk_b status=256 new_epoch=4
+Dec 14 09:56:56.388         tracklock_vote.2719773               events      0  mode=2 fault=4 seq=236976 green=0 locked=1 pt=1
+Dec 14 09:56:56.406          tracklock_sup.5214254               events      0  respawning child=ilk_b status=256 new_epoch=5
+Dec 14 09:56:56.536          tracklock_sup.5214254               events      0  respawning child=ilk_b status=256 new_epoch=6
